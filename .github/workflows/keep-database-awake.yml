@@ -1,0 +1,48 @@
+# Supabase's free plan pauses a project after 7 days without any use, and the site then shows
+# "the database is not answering". This asks the database for one record twice a week, so the
+# project never counts as unused.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL               https://<project-ref>.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY   the publishable key (the same one the site uses; never the secret key)
+#
+# If a run fails, GitHub emails the repository's owner: the database may already be paused.
+# Restore it in the Supabase dashboard (the project's page has a Restore button).
+
+name: Keep the database awake
+
+on:
+  schedule:
+    - cron: '17 6 * * 1,4' # Mondays and Thursdays, 06:17 UTC
+  workflow_dispatch: # a "Run workflow" button, to test it
+
+permissions:
+  actions: write # only for the last step
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the database for one record
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Add the repository secrets SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (see the top of this file)."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 30 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "$SUPABASE_URL/rest/v1/works?select=public_id&limit=1"
+          echo
+
+      - name: Keep this schedule switched on
+        # GitHub switches off scheduled workflows in a repository without new commits for 60 days.
+        # Switching it on again from inside resets that count, so the check keeps running even
+        # when nobody works on the code for months.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/keep-database-awake.yml/enable"

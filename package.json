@@ -10,7 +10,9 @@
     "typecheck": "tsc -b",
     "test:db": "node supabase/tests/database.test.mjs",
     "data:import": "node data/import.mjs",
-    "db:types": "supabase gen types typescript --remote --schema public > src/lib/database.types.ts"
+    "db:types": "supabase gen types typescript --remote --schema public > src/lib/database.types.ts",
+    "backup": "node data/backup.mjs",
+    "restore": "node data/restore.mjs"
   },
   "dependencies": {
     "@citation-js/core": "^0.9.0",

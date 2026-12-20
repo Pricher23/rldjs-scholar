@@ -22,3 +22,14 @@ export const NOT_NULL_TEXT = {
   works_internal: ['comments'],
   review_items: ['current_value', 'suggested_value', 'explanation'],
 }
+
+// Everything a backup holds (data/backup.mjs), in the order a restore loads it (data/restore.mjs).
+export const BACKUP_TABLES = [
+  ...TABLES,
+  { name: 'work_files', key: 'id' },
+  { name: 'site_settings', key: 'key' },
+  { name: 'user_roles', key: 'user_id,role' },
+]
+
+// The storage bucket that holds the uploaded PDFs and images.
+export const BUCKET = 'work-files'

@@ -45,7 +45,8 @@ npm run build      # type-check and build into dist/
 | `supabase/tests/` | Checks for the access rules, search and admin changes (`npm run test:db`). |
 | `data/clean.py` | Turns the spreadsheet into clean CSV files, a list of what it changed, and open questions (see below). |
 | `data/diacritics.json` | Restored Romanian spelling for text the spreadsheet writes without diacritics. |
-| `data/RLDJS.xls`, `data/out/` | The spreadsheet and the cleaned files. **Not in git**: they hold the compiler's private notes, and this repository is public. Ask the project's owner for a copy. |
+| `data/backup.mjs`, `data/restore.mjs` | Save everything on the site to this computer, and put it back (see [Backups](#backups)). |
+| `data/RLDJS.xls`, `data/out/`, `data/backups/` | The spreadsheet, the cleaned files and the backups. **Not in git**: they hold the compiler's private notes, and this repository is public. Ask the project's owner for a copy. |
 
 ## The database
 
@@ -73,6 +74,33 @@ In the Supabase dashboard, once:
 
    To remove an admin, delete their row from `user_roles`.
 4. The teacher signs in at `/admin/login` and can change the password under **Site texts**. A forgotten password is reset from **Authentication → Users** in the dashboard.
+
+### Backups
+
+Once the teacher edits on the site, the database is the only copy of that work. Supabase's free plan keeps no backups you can download, so make your own, **at least once a month and before any big change**:
+
+```sh
+npm run backup                                              # everything, into data/backups/<date and time>/
+npm run restore -- data/backups/2027-03-01_18-30-05            # into an empty (for example, a new) project
+npm run restore -- data/backups/2027-03-01_18-30-05 --replace  # swap what the site holds now for the backup
+```
+
+- A backup holds every table and every uploaded file. It is **not in git** (it includes the private notes), so copy the folder somewhere other than this computer as well.
+- `--replace` first saves the current state as a new backup, so a restore can itself be undone.
+- Sign-in accounts and passwords are not included. In a new project, create the admin accounts first (steps above), then restore.
+
+### Keeping the database awake
+
+The free plan pauses a project after 7 days without use; the site then says the database is not answering. A GitHub Action (`.github/workflows/keep-database-awake.yml`) asks the database for one record every Monday and Thursday, which is enough to keep it awake.
+
+It needs two repository secrets, set once on GitHub under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Name | Value |
+|---|---|
+| `SUPABASE_URL` | The project address, `https://<project-ref>.supabase.co` (the same as `VITE_SUPABASE_URL`) |
+| `SUPABASE_PUBLISHABLE_KEY` | The publishable key (the same as `VITE_SUPABASE_PUBLISHABLE_KEY`). **Never the secret key.** |
+
+To test it: **Actions → Keep the database awake → Run workflow**. If a run ever fails, GitHub emails the repository's owner: the project may be paused, and the Supabase dashboard has a button to restore it.
 
 ### Loading the spreadsheet
 

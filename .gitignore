@@ -23,3 +23,6 @@ __pycache__/
 data/*.xls
 data/*.xlsx
 data/out/
+
+# Backups (npm run backup): every table, including the private notes, and every uploaded file.
+data/backups/
