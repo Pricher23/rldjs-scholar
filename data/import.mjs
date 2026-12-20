@@ -1,7 +1,8 @@
 // Loads the cleaned spreadsheet (data/out/*.csv, made by data/clean.py) into the Supabase project.
 //
-//   node data/import.mjs            first import into an empty database
-//   node data/import.mjs --update   load again over an earlier import (before the teacher starts reviewing)
+//   node data/import.mjs             first import into an empty database
+//   node data/import.mjs --replace   delete the earlier import and load the spreadsheet again
+//                                    (only before the teacher has started working on the site)
 //
 // Needs VITE_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local. The secret key bypasses the
 // access rules, so it stays on this computer: never in the browser, never in git.
@@ -17,7 +18,7 @@ import { NOT_NULL_TEXT, TABLES } from './tables.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(root, 'data', 'out')
-const update = process.argv.includes('--update')
+const replace = process.argv.includes('--replace')
 
 function fail(message) {
   console.error(message)
@@ -69,9 +70,21 @@ if (reviewed.error) fail(`Could not reach the database: ${reviewed.error.message
 if (reviewed.count > 0) {
   fail(`The teacher has already resolved ${reviewed.count} review items on the site. Importing again would undo that work, so nothing was changed.`)
 }
+const files = await supabase.from('work_files').select('id', { count: 'exact', head: true })
+if (files.count > 0) {
+  fail(`The site already holds ${files.count} uploaded files. Importing again would remove them from their records, so nothing was changed.`)
+}
 const existing = await supabase.from('works').select('id', { count: 'exact', head: true })
-if (existing.count > 0 && !update) {
-  fail(`The database already holds ${existing.count} works. Run with --update to load the spreadsheet over them.`)
+if (existing.count > 0 && !replace) {
+  fail(`The database already holds ${existing.count} works. Run with --replace to delete them and load the spreadsheet again.`)
+}
+if (existing.count > 0) {
+  // Deleting a work also deletes its links, names and review items; then the rest.
+  for (const table of ['works', 'people', 'institutions', 'subjects', 'original_works', 'other_names', 'review_items']) {
+    const { error } = await supabase.from(table).delete().not('id', 'is', null)
+    if (error) fail(`Could not clear ${table}: ${error.message}`)
+  }
+  console.log(`Removed the earlier import (${existing.count} works).`)
 }
 
 for (const { name, key } of TABLES) {

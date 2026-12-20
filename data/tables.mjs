@@ -12,6 +12,7 @@ export const TABLES = [
   { name: 'work_subjects', key: 'work_id,subject_id' },
   { name: 'original_works', key: 'id' },
   { name: 'work_originals', key: 'work_id,original_work_id' },
+  { name: 'other_names', key: 'id' },
   { name: 'review_items', key: 'id' },
 ]
 

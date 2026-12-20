@@ -7,7 +7,7 @@ A public search site, in the spirit of Google Scholar, for the **Romanian Langua
 ## 1. Who it is for
 
 - **Students and researchers**: find works, read or download available files, copy a citation.
-- **The teacher (admin)**: edits the bibliography and reviews every flagged entry directly on the site. After the first import, the Excel file is retired and the teacher never needs a spreadsheet again.
+- **The teacher (admin)**: edits the bibliography and answers the open questions (missing years, unknown publishers…) directly on the site. After the first import, the Excel file is retired and the teacher never needs a spreadsheet again.
 - **Future maintainers**: the project will be handed on, so the repo must be understandable without its original author (see section 6).
 
 ## 2. Features
@@ -32,7 +32,7 @@ A public search site, in the spirit of Google Scholar, for the **Romanian Langua
     - Add, edit and delete works and people; merge duplicate people.
     - Add other names to original works, people and subjects (section 2.1).
     - Upload and remove files, and set who can see each one.
-    - A **review queue** (see section 5.2).
+    - A list of **open questions** (see section 5.2).
     - **Site settings**: edit the "How to get a copy" text, the contact address and the About page without touching code.
 
 ### 2.1 Names in other languages
@@ -100,40 +100,41 @@ Anything without other names still works; they can be added at any time.
 
 ### 5.1 Cleaning script
 
-A re-runnable script (`data/clean.py`, Python 3.11) reads `data/RLDJS.xls` and produces **clean CSVs**, one per table, including `review_items.csv`. A second step loads them into Supabase. The script is run as often as needed until the first import; after that the database is the only source of truth and the script is kept only as a record.
+A re-runnable script (`data/clean.py`, Python 3.11) reads `data/RLDJS.xls` and produces **clean CSVs**, one per table, including `review_items.csv` (open questions), and **`CHANGES.md`**, a readable list of every correction it made. A second step loads the CSVs into Supabase.
+
+Every correction is applied directly and listed in `CHANGES.md` (decided 2026-12-20: the student maintainer judges the corrections, rather than the teacher accepting each one). Only information the spreadsheet does not have becomes a review item. The script is run as often as needed until the first import; after that the database is the only source of truth and the script is kept only as a record.
 
 Rules:
 
-1. **Unknown values**: `???` and `XXX` become empty, the work is flagged `needs_review`, and a review item is created.
-2. **Years**: plain numbers go to `year`. Values like `[19--]`, `[s.a]`, `1999/2000` and `2000-` go to `year_note`.
-3. **Names**: `Murakami, Haruki (1949-` becomes family *Murakami*, given *Haruki*, birth year 1949. Uncertain dates (`966?-1025?`) go to `dates_note`. Cells holding several people are split on `/`. Names written given-name first (for example "Roger Lecureux" in the chapter editor column) are flipped and flagged.
-4. **Name order**: guessed per person (Japanese names family-first). Uncertain guesses are flagged.
-5. **Name variants** are merged into one person ("Abe, Kōbō" and "Abe Kōbō"). Uncertain matches become review items.
+1. **Unknown values**: `???` and `XXX` become empty, the work is flagged `needs_review`, and a review item (an open question) is created.
+2. **Years**: plain numbers go to `year`. Values like `[19--]`, `[s.a]`, `1999/2000` and `2000-` go to `year_note`. A work with no year at all (`???`, `[19--]`, `[s.a]`) gets an open question. The year stays empty, never a placeholder like 1001, and is shown as "n.d." (no date), so a made-up year can never reach a citation, the year filter or the sort order.
+3. **Names**: `Murakami, Haruki (1949-` becomes family *Murakami*, given *Haruki*, birth year 1949. Uncertain dates (`966?-1025?`) go to `dates_note`. Cells holding several people are split on `/`. Names written given-name first (for example "Roger Lecureux" in the chapter editor column) are flipped and listed.
+4. **Name order**: guessed per person (Japanese names family-first). Japanese-born writers who publish in English (Kazuo Ishiguro, Haruo Shirane, Etsu Inagaki Sugimoto) are given name first.
+5. **Name variants** are merged into one person ("Abe, Kōbō" and "Abe Kōbō"; `MERGES` in the script for "Georgescu, C." and "Georgescu, Constant"). Matches that only the teacher can settle (Ion and Ioan Timuș) become open questions.
 6. **Keywords 1–4**:
    - A person already on the record is dropped, but adds any dates the role columns lack ("Sion, Andreea (1975-").
-   - A spelling variant of someone on the record ("Aida" for "Aiba", "Fruntelata" for "Funtelata") is treated as that person and flagged.
+   - A spelling variant of someone on the record is treated as that person. Where the right spelling is known it is used ("Funtelata" → "Frunțelată"); otherwise it is an open question ("Aida" or "Aiba").
    - Any other person is linked with the role `subject`: the work is about them.
    - The rest become subjects, a few renamed to sentence case ("Literary Criticism" → "Literary criticism", "No" → "Nō").
 7. **Comments**:
-   - "Translation from …" moves to `translated_from`. Uncertain ones ("English?", "??") are flagged.
-   - URLs ("Full text online at: …") are suggested for `url`. Not applied automatically, because the link becomes public and the copy must be legal.
-   - Contents lists ("Contains: …") are suggested for the public `contents` field.
-   - A comment that is only an English title (`"Traditional Japanese Civilization"`) is suggested as an English other name of the work.
+   - "Translation from …" moves to `translated_from`, including the compiler's guesses ("English?"). "??" leaves it empty.
+   - URLs ("Full text online at: …") are left out: the only one is a full copy on a file-sharing site, and a public link must point to a legal copy.
+   - Contents lists ("Contains: …") go to the public `contents` field, with diacritics restored.
+   - A comment that is only an English title (`"Traditional Japanese Civilization"`) becomes an English other name of the work.
    - The whole comment always stays in `works_internal.comments` as well.
 8. **Notes** stay as public `notes`.
-9. **Original titles** become `original_works`, one per author and title, so every edition of *Yukiguni* links to the same one. For Japanese authors, a cell naming several originals ("Tanin no kao. Moetsukita chizu") is split, and a trailing "?" (the compiler's doubt) is removed; both are flagged. Titles by Western authors are left whole, since "Le réveil du samouraï. Culture et stratégie…" is one title with a subtitle. `???` means no original is linked.
-10. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). Restored forms are listed by hand in `data/diacritics.json` ("Chip strain" → "Chip străin"), for titles, publishers, series, journals, institutions and people's names; the script turns each into a review item. Obvious typos found on the way are fixed in the same suggestion ("Adeverul" → "Adevărul"). Books printed before 1993 may spell â as î ("cuvîntul"); the suggestions use today's spelling unless the spreadsheet shows the old one, so the teacher should check older titles against the books. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
+9. **Original titles** become `original_works`, one per author and title, so every edition of *Yukiguni* links to the same one. For Japanese authors, a cell naming several originals ("Tanin no kao. Moetsukita chizu") is split, and a trailing "?" (the compiler's doubt) is removed. Titles by Western authors are left whole, since "Le réveil du samouraï. Culture et stratégie…" is one title with a subtitle. `???` means no original is linked.
+10. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). Restored forms are listed by hand in `data/diacritics.json` ("Chip strain" → "Chip străin"), for titles, publishers, series, journals, contents, institutions and people's names, and applied. Obvious typos found on the way are fixed too ("Adeverul" → "Adevărul"). Books printed before 1993 may spell â as î ("cuvîntul"); today's spelling is used unless the spreadsheet shows the old one. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
 11. **Text cleanup**: whitespace is trimmed, publication types are normalized, subject names are put in sentence case ("Literary Criticism" → "Literary criticism"), issue numbers are standardized, and ISBNs/ISSNs are validated.
 12. **The stray row 200** (it holds only the database's name) is removed.
 
-### 5.2 Review queue
+### 5.2 Open questions
 
-The teacher works through every flagged entry in the admin area, not in a spreadsheet.
+What the spreadsheet does not say (about 60 items: missing years, publishers, translators and page counts marked `???`, ISBNs that fail their check digit, three name questions) is listed in the admin area, not in a spreadsheet.
 
-- Each item shows the work, the field, the current value, the suggested value and why it was flagged.
-- Actions: **accept**, **edit then accept**, or **reject** (keep the current value).
-- Items can be filtered by kind. Diacritics proposals can be accepted in bulk after a skim, since there will be about 300 of them.
-- Accepting an item writes the value to the work or person and records the decision. When a work has no open items left, `needs_review` is cleared.
+- Each item shows the work, the field, what the spreadsheet had and the question.
+- Actions: **fill in** the value (written to the work or person), or **dismiss** (nobody knows; keep it empty).
+- When a work has no open items left, `needs_review` is cleared.
 
 ## 6. Tech
 

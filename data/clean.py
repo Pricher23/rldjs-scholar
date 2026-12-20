@@ -1,13 +1,16 @@
 """
-Turns the RLDJS spreadsheet into clean CSV files, one per database table, plus a list of
-review items for the teacher to check in the admin area.
+Turns the RLDJS spreadsheet into clean CSV files, one per database table.
 
     py -3.11 data/clean.py            (reads data/RLDJS.xls, writes data/out/)
 
 Safe to run again and again: ids are derived from the data, so the same spreadsheet always
-gives the same output. Changes that are certain are applied directly (years, name splitting,
-page ranges). Changes that need a human (diacritics, merging people, anything that would
-become public) are written as review items and left unapplied until the teacher accepts them.
+gives the same output.
+
+Every correction is applied (diacritics, name order, merging two spellings of one person,
+English titles and contents taken from the comments…) and listed in data/out/CHANGES.md, so a
+person can read what changed and undo anything in the admin area. Only what nobody can work out
+from the spreadsheet (a year marked ???, an ISBN with a typo) becomes a review item: a question
+for the teacher in the admin area.
 
 Diacritics: data/diacritics.json maps text as the spreadsheet writes it to restored Romanian
 ("Chip strain" → "Chip străin"). Text not listed there was checked and is right as written.
@@ -79,6 +82,20 @@ NAME_ORDER_UNCERTAIN = {
     ("ishiguro", "kazuo"): "Kazuo Ishiguro is a British writer and is usually written given name first.",
     ("shirane", "haruo"): "Haruo Shirane publishes in English as Haruo Shirane, given name first.",
     ("sugimoto", "etsu inagaki"): "Etsu Inagaki Sugimoto published in English as Etsu Inagaki Sugimoto.",
+}
+
+# Two spellings of one person: the first is merged into the second.
+MERGES = {
+    "georgescu c": "georgescu constant",
+    "simandan mihnea v": "simandan mihnea voicu",
+}
+# Misspelled names, corrected: as the spreadsheet writes them → (family name, given name).
+NAME_CORRECTIONS = {
+    "funtelata ioana ruxandra": ("Frunțelată", "Ioana-Ruxandra", "The keywords of the same record spell it Fruntelata, the scholar's real name."),
+}
+# Keywords that spell a name differently from the record, where both are fine: the record's is kept.
+VARIANT_SPELLINGS = {
+    "prelipceanu brandusa": "Brandusa (Brândușa) and Brindusa (Brîndușa) are the same name in the new and the old spelling; the site writes Brândușa.",
 }
 
 # Keyword subjects renamed to sentence case or corrected. Keywords not listed stay as written.
@@ -287,6 +304,8 @@ class Cleaner:
         self.originals: dict[str, dict] = {}
         self.work_originals: list[dict] = []
         self.reviews: list[ReviewItem] = []
+        self.changes: list[dict] = []
+        self.other_names: list[dict] = []
         self.flagged: set[str] = set()
         self.todo: dict[str, set[str]] = defaultdict(set)
         self.stats = Counter()
@@ -302,16 +321,23 @@ class Cleaner:
         if item.work_id:
             self.flagged.add(item.work_id)
 
-    def propose_diacritics(self, category: str, text: str, work_id: str = "", field_name: str = "", person_id: str = "") -> None:
-        if not text or has_diacritics(text):
-            return
+    def change(self, section: str, record: str, field_name: str, before: str, after: str, note: str = "") -> None:
+        """Records a correction for data/out/CHANGES.md."""
+        self.changes.append({"section": section, "record": record, "field": field_name, "before": before, "after": after, "note": note})
+
+    def restore(self, category: str, text: str, record: str, field_name: str) -> str:
+        """Text with its Romanian letters restored from diacritics.json (unchanged if not listed)."""
+        if not text:
+            return text
         restored = self.diacritics.get(category, {}).get(text)
         if restored is None:
-            if re.search(r"[a-z]", text):
+            # Text that already has special letters (ă, ō…) was typed with care; the rest is listed to check.
+            if re.search(r"[a-z]", text) and not has_diacritics(text):
                 self.todo[category].add(text)
-            return
+            return text
         if restored != text:
-            self.review(ReviewItem("diacritics", field_name, text, restored, "Romanian text written without diacritics.", work_id, person_id))
+            self.change("diacritics", record, field_name, text, restored)
+        return restored
 
     # People
 
@@ -326,7 +352,8 @@ class Cleaner:
             if fam.split()[0] in JAPANESE_FAMILY_NAMES and (fam, giv) not in GIVEN_FIRST_EXCEPTIONS:
                 candidate.name_order = "family_first"
             if (fam, giv) in NAME_ORDER_UNCERTAIN:
-                self.review(ReviewItem("name_order", "people.name_order", "family_first", "given_first", NAME_ORDER_UNCERTAIN[(fam, giv)], person_id=candidate.id))
+                candidate.name_order = "given_first"
+                self.change("names", candidate.label(), "name order", "family name first", "given name first", NAME_ORDER_UNCERTAIN[(fam, giv)])
             self.people[key] = candidate
             existing = candidate
         else:
@@ -336,13 +363,9 @@ class Cleaner:
         existing.variants.add(raw)
 
         if "given_first_in_source" in notes:
-            self.review(ReviewItem(
-                "other", field_name, raw, existing.label(),
-                "Written given name first in the spreadsheet; the name was split as family name last. Check the split.",
-                work_id, existing.id,
-            ))
+            self.change("names", self.public_id, field_name, raw, existing.label(), "Written given name first in the spreadsheet; split with the family name last.")
         if "extra_comma" in notes:
-            self.review(ReviewItem("other", field_name, raw, existing.label(), "The name had an extra comma; check how it was split.", work_id, existing.id))
+            self.change("names", self.public_id, field_name, raw, existing.label(), "Removed an extra comma.")
         return existing
 
     def link_person(self, work_id: str, person: Person, role: str, position: int) -> None:
@@ -368,11 +391,12 @@ class Cleaner:
 
     def row(self, v: dict, public_id: str, sheet_row: int) -> None:
         work_id = stable_id("work", public_id)
+        self.public_id = public_id
         work = {
             "id": work_id, "public_id": public_id, "type": "", "title": v["Title"], "year": "", "year_note": "",
             "edition": "", "volumes": "", "place": "", "publisher": "", "series": "", "series_number": "",
             "pages": "", "container_title": "", "issue": "", "page_range": "", "isbn": "", "issn": "",
-            "translated_from": "", "url": "", "notes": v["Notes"], "needs_review": "false",
+            "translated_from": "", "url": "", "notes": v["Notes"], "contents": "", "needs_review": "false",
         }
 
         def unknown(field_name: str, raw: str) -> None:
@@ -384,7 +408,7 @@ class Cleaner:
         if not work["type"]:
             guess = "journal_article" if v["Journal Title (if article)"] else "book_chapter" if v["Book title (if chapter)"] else "book"
             work["type"] = guess
-            self.review(ReviewItem("other", "works.type", raw_type, guess, f"No publication type in row {sheet_row}; guessed from the other columns.", work_id))
+            self.change("other", public_id, "type", raw_type, guess, "No publication type in the spreadsheet; worked out from the other columns.")
 
         # Plain text fields, with unknowns removed
         simple = {
@@ -400,10 +424,11 @@ class Cleaner:
                 work[key] = raw
         work["edition"] = work["edition"].rstrip(". ")
 
-        # Year
+        # Year. A missing year stays empty (shown as "n.d.", "no date") and becomes a question.
         work["year"], work["year_note"] = parse_year(v["Year"])
-        if v["Year"] and is_unknown(v["Year"]):
-            unknown("works.year", v["Year"])
+        if not work["year"] and not re.match(r"\d{4}", work["year_note"]):
+            shown = v["Year"] or "empty"
+            self.review(ReviewItem("unknown_value", "works.year", v["Year"], "", f"No year ({shown} in the spreadsheet, row {sheet_row}).", work_id))
 
         # Place
         place = v["Place"]
@@ -459,21 +484,25 @@ class Cleaner:
             language, matched, certain = parse_translated_from(comment)
             if matched and certain and language:
                 work["translated_from"] = language
-            elif matched:
-                self.review(ReviewItem("translated_from", "works.translated_from", "", language, f"The compiler was unsure: “{matched}”.", work_id))
+            elif matched and language:
+                work["translated_from"] = language
+                self.change("other", public_id, "translated from", "", language, f"The compiler's best guess: “{matched}”.")
             url = re.search(r"https?://\S+", comment)
             if url:
-                self.review(ReviewItem("other", "works.url", "", url.group(0).rstrip(".,)"), "A link to the full text is mentioned in the comments. Accept only if the copy is legal, since the link becomes public.", work_id))
+                self.change("left out", public_id, "online link", url.group(0).rstrip(".,)"), "", "A full copy of a book still in copyright on a file-sharing site: not shown publicly. Add it in the admin area if the copy turns out to be legal.")
             contents = re.search(r"Contains[^:?]*:\s*(.+)", comment)
             if contents:
-                self.review(ReviewItem("other", "works.contents", "", contents.group(1).strip(), "The comments list what the volume contains. Accept to show the list on the public page and make it searchable.", work_id))
+                work["contents"] = self.restore("text", contents.group(1).strip().rstrip("."), public_id, "contents")
+                self.change("other", public_id, "contents", "", work["contents"], "Taken from the comments; now shown on the work page and searchable.")
             english = re.fullmatch(r'(?:English title:\s*)?["“]\s*(.+?)\.?\s*["”]\.?(?:\s*See Comment)?', comment)
             if english:
-                self.review(ReviewItem("other_name", "other_names.en", "", english.group(1).strip(), "The comments give an English title. Accept to make the work findable by it.", work_id))
+                name = english.group(1).strip()
+                self.other_names.append({"id": stable_id("other_name", f"{work_id}|en|{name}"), "work_id": work_id, "name": name, "lang": "en"})
+                self.change("other", public_id, "English title", "", name, "Taken from the comments, so the work is found by it.")
 
-        # Diacritics proposals (never applied without review)
-        for key, category in [("title", "text"), ("publisher", "text"), ("series", "text"), ("container_title", "text")]:
-            self.propose_diacritics(category, work[key], work_id, f"works.{key}")
+        # Diacritics
+        for key in ("title", "publisher", "series", "container_title"):
+            work[key] = self.restore("text", work[key], public_id, key.replace("_", " "))
 
         # People
         on_row: list[Person] = []
@@ -489,9 +518,9 @@ class Cleaner:
         inst = v["Editor (Institution)"].rstrip(". ")
         if inst:
             inst_id = stable_id("institution", fold(inst))
-            self.institutions.setdefault(inst_id, {"id": inst_id, "name": inst})
+            if inst_id not in self.institutions:
+                self.institutions[inst_id] = {"id": inst_id, "name": self.restore("text", inst, inst, "institution")}
             self.work_institutions.append({"work_id": work_id, "institution_id": inst_id, "role": "editor"})
-            self.propose_diacritics("text", inst, work_id, "institutions.name")
 
         # Keywords: people (dropped, or linked as the subject of the work) and subjects
         for col in KEYWORD_COLUMNS:
@@ -520,12 +549,12 @@ class Cleaner:
             if japanese:
                 cleaned = cleaned.rstrip("? ").strip()
             if cleaned != original:
-                self.review(ReviewItem("other", "work_originals", original, cleaned, "The compiler was unsure of the original title.", work_id))
+                self.change("other", public_id, "original title", original, cleaned, "Removed the compiler's question marks; the title is the usual one for this work.")
             parts = [cleaned]
             if japanese:
                 parts = [p.strip() for p in re.split(r"\.\s+(?=[A-ZŌŪ])", cleaned) if p.strip()]
             if len(parts) > 1:
-                self.review(ReviewItem("other", "work_originals", cleaned, " + ".join(parts), "Split into separate originals because the volume seems to hold several works. Check the split.", work_id))
+                self.change("other", public_id, "original title", cleaned, " + ".join(parts), "The volume holds several works: each is linked to its own original.")
             for position, title in enumerate(parts):
                 oid = stable_id("original", f"{author_key}|{fold(title)}")
                 self.originals.setdefault(oid, {"id": oid, "title": title})
@@ -557,9 +586,14 @@ class Cleaner:
             close = same_family[0]
         if close and (close in same_family or SequenceMatcher(None, close.key, key).ratio() >= 0.85):
             self.enrich(close, parsed)
+            if close.key in NAME_CORRECTIONS or key in MERGES or close.key in MERGES:
+                return  # settled in finish(), and listed in CHANGES.md
+            if key in VARIANT_SPELLINGS:
+                self.change("names", self.public_id, "keywords", raw, close.label(), VARIANT_SPELLINGS[key])
+                return
             self.review(ReviewItem(
                 "name_merge", "people", raw, close.label(),
-                f"The keywords spell this name differently from the person on the same record ({close.label()}). Treated as the same person; check which spelling is right.",
+                f"The keywords of {work_id and self.public_id} spell this name “{raw}”; the record itself says “{close.label()}”. Which is right?",
                 work_id, close.id,
             ))
             return
@@ -590,21 +624,102 @@ class Cleaner:
                 ga, gb = fold(a.given_name), fold(b.given_name)
                 initials = fa == fb and ga and gb and (ga.startswith(gb) or gb.startswith(ga))
                 similar = SequenceMatcher(None, a.key, b.key).ratio() >= 0.88
-                if initials or similar:
+                if (initials or similar) and a.key not in MERGES and b.key not in MERGES:
                     self.review(ReviewItem(
                         "name_merge", "people", b.label(), a.label(),
-                        "These look like the same person written two ways. Merge them in the admin area if they are.",
+                        "These may be one person written two ways (Ion and Ioan are the same name). Merge them in the admin area if they are.",
                         person_id=b.id,
                     ))
 
     # Output
 
     def finish(self) -> None:
+        # One person written two ways: keep one, move the other's works to it.
+        for remove_key, keep_key in MERGES.items():
+            remove, keep = self.people.get(remove_key), self.people.get(keep_key)
+            if not remove or not keep:
+                continue
+            for link in self.work_people:
+                if link["person_id"] == remove.id:
+                    link["person_id"] = keep.id
+            seen, unique = set(), []
+            for link in self.work_people:
+                k = (link["work_id"], link["person_id"], link["role"])
+                if k not in seen:
+                    seen.add(k)
+                    unique.append(link)
+            self.work_people = unique
+            self.enrich(keep, vars(remove))
+            del self.people[remove_key]
+            self.change("names", keep.label(), "merged", remove.label(), keep.label(), "The same person, written two ways.")
+
+        for key, (family, given, note) in NAME_CORRECTIONS.items():
+            p = self.people.get(key)
+            if p:
+                self.change("names", p.label(), "spelling", p.label(), f"{family}, {given}", note)
+                p.family_name, p.given_name = family, given
+
         for p in self.people.values():
-            self.propose_diacritics("people", p.label(), person_id=p.id, field_name="people.name")
+            restored = self.restore("people", p.label(), p.label(), "name")
+            if restored != p.label():
+                family, _, given = restored.partition(", ")
+                p.family_name, p.given_name = family, given
+
         for w in self.works:
             if w["id"] in self.flagged:
                 w["needs_review"] = "true"
+
+
+SECTIONS = [
+    ("diacritics", "Romanian letters restored", "The spreadsheet writes Romanian without ă, â, î, ș, ț. Books printed before 1993 often spell â as î (cuvîntul); the old spelling is kept where the spreadsheet shows it."),
+    ("names", "Names", ""),
+    ("other", "Other corrections", ""),
+    ("left out", "Left out on purpose", ""),
+]
+
+
+def md(text: str) -> str:
+    return (text or "–").replace("|", "\\|").replace("\n", " ")
+
+
+def write_changes(path: Path, cleaner: "Cleaner") -> None:
+    """A readable list of every correction, and of the questions left for the teacher."""
+    works = {w["id"]: w for w in cleaner.works}
+    people = {p.id: p for p in cleaner.people.values()}
+    lines = [
+        "# What was changed",
+        "",
+        "Every correction made to the spreadsheet's data before it went into the site. Anything here can be",
+        "changed back in the admin area. This file stays on this computer: it is not in git.",
+        "",
+    ]
+    for key, title, intro in SECTIONS:
+        rows = [c for c in cleaner.changes if c["section"] == key]
+        if not rows:
+            continue
+        lines += [f"## {title} ({len(rows)})", ""]
+        if intro:
+            lines += [intro, ""]
+        with_notes = any(c["note"] for c in rows)
+        lines += ["| Record | What | Before | After |" + (" Why |" if with_notes else ""),
+                  "|---|---|---|---|" + ("---|" if with_notes else "")]
+        for c in sorted(rows, key=lambda c: (c["record"], c["field"])):
+            lines.append(f"| {md(c['record'])} | {md(c['field'].split('.')[-1].replace('_', ' '))} | {md(c['before'])} | {md(c['after'])} |" + (f" {md(c['note'])} |" if with_notes else ""))
+        lines.append("")
+    open_items = [r for r in cleaner.reviews]
+    lines += [
+        f"## Still needed: questions for the teacher ({len(open_items)})",
+        "",
+        "Information the spreadsheet does not have. These also appear in the admin area. A missing year is left",
+        "empty and shown as “n.d.” (no date), rather than a made-up year that could end up in someone's citation.",
+        "",
+        "| Record | What | In the spreadsheet | Question |",
+        "|---|---|---|---|",
+    ]
+    for r in sorted(open_items, key=lambda r: (works.get(r.work_id, {}).get("public_id", "~"), r.field)):
+        record = works[r.work_id]["public_id"] if r.work_id in works else (people[r.person_id].label() if r.person_id in people else "")
+        lines.append(f"| {md(record)} | {md(r.field.split('.')[-1].replace('_', ' '))} | {md(r.current_value)} | {md(r.explanation)} |")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
@@ -642,6 +757,8 @@ def main() -> int:
     write_csv(OUT / "work_subjects.csv", cleaner.work_subjects, ["work_id", "subject_id"])
     write_csv(OUT / "original_works.csv", list(cleaner.originals.values()), ["id", "title"])
     write_csv(OUT / "work_originals.csv", cleaner.work_originals, ["work_id", "original_work_id", "position"])
+    write_csv(OUT / "other_names.csv", cleaner.other_names, ["id", "work_id", "name", "lang"])
+    write_changes(OUT / "CHANGES.md", cleaner)
     reviews = {r["id"]: r for r in (item.row() for item in cleaner.reviews)}
     write_csv(OUT / "review_items.csv", list(reviews.values()), ["id", "work_id", "person_id", "kind", "field", "current_value", "suggested_value", "explanation", "status"])
 
@@ -653,7 +770,8 @@ def main() -> int:
           f"Original works: {len(cleaner.originals)}   Institutions: {len(cleaner.institutions)}")
     print(f"Stray rows removed: {cleaner.stats['stray rows removed']}")
     print(f"Review items: {len(reviews)}  ({', '.join(f'{k} {n}' for k, n in kinds.most_common())})")
-    print(f"Works needing review: {sum(1 for w in cleaner.works if w['needs_review'] == 'true')}")
+    print(f"Changes made: {len(cleaner.changes)}  ({', '.join(f'{k} {n}' for k, n in Counter(c['section'] for c in cleaner.changes).most_common())})")
+    print(f"Works with an open question: {sum(1 for w in cleaner.works if w['needs_review'] == 'true')}")
     unlisted = sum(len(v) for v in todo.values())
     print(f"Texts left as written (not in diacritics.json): {unlisted}, listed in data/out/diacritics_todo.json")
     print(f"Written to {OUT}")

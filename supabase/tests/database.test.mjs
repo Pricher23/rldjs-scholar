@@ -233,6 +233,10 @@ if (existsSync(join(out, 'works.csv'))) {
   check('"polirom" finds works from Polirom', (await total('polirom')) >= 40)
   check('"meridiane" finds a series', (await total('meridiane')) >= 2)
   check('a nonsense query finds nothing', (await count('qqqzzz')) === 0)
+  const titles = async (q) => (await as(real, 'anon', 'select w.title, s.matched_name from search_works(query => $1) s join works w on w.id = s.work_id', [q])).rows ?? []
+  check('"tara zapezilor" finds the restored "Țara zăpezilor"', (await titles('tara zapezilor')).some((r) => r.title.startsWith('Țara zăpezilor')))
+  const english = await titles('traditional japanese civilization')
+  check('an English title from the comments finds its work', english.length >= 1 && english[0].matched_name === 'Traditional Japanese Civilization', JSON.stringify(english))
 }
 
 console.log(`\n${passes} passed, ${failures} failed`)

@@ -37,7 +37,7 @@ npm run build      # type-check and build into dist/
 | `src/lib/database.types.ts` | Generated from the database by `npm run db:types`; run it after changing a migration. |
 | `supabase/migrations/` | The database: tables, access rules, search, file storage. |
 | `supabase/tests/` | Checks for the access rules and search (`npm run test:db`). |
-| `data/clean.py` | Turns the spreadsheet into clean CSV files and review items (see below). |
+| `data/clean.py` | Turns the spreadsheet into clean CSV files, a list of what it changed, and open questions (see below). |
 | `data/diacritics.json` | Restored Romanian spelling for text the spreadsheet writes without diacritics. |
 | `data/RLDJS.xls`, `data/out/` | The spreadsheet and the cleaned files. **Not in git**: they hold the compiler's private notes, and this repository is public. Ask the project's owner for a copy. |
 
@@ -73,7 +73,7 @@ In the Supabase dashboard, once:
 npm run data:import            # after data/clean.py; loads data/out/ into the database
 ```
 
-This is meant to happen once. After that, the site is the only copy that matters: the teacher edits there, and the import refuses to run once any review item has been resolved, so it cannot undo their work.
+This is meant to happen once. After that, the site is the only copy that matters: the teacher edits there, and the import refuses to run once any open question has been answered or any file uploaded, so it cannot undo their work.
 
 ## Cleaning the spreadsheet
 
@@ -81,7 +81,9 @@ Needs Python 3.11 or later.
 
 ```sh
 pip install -r data/requirements.txt
-python data/clean.py          # reads data/RLDJS.xls, writes data/out/
+py -3.11 data/clean.py        # (Windows; elsewhere python3) reads data/RLDJS.xls, writes data/out/
 ```
 
-It can be run any number of times; the same spreadsheet always gives the same output. Certain fixes are applied directly. Anything that needs a person to decide (restored diacritics, merging two spellings of a name, a link or a contents list that would become public) becomes a row in `data/out/review_items.csv`, which the teacher works through in the admin area. The rules are in [SPEC.md](SPEC.md), section 5.
+It can be run any number of times; the same spreadsheet always gives the same output. Every correction (restored diacritics, name order, two spellings of one person merged, contents and English titles taken from the comments) is applied and listed in **`data/out/CHANGES.md`**, so anyone can read what changed. What the spreadsheet does not say (a year or publisher marked `???`, an ISBN with a typo) becomes an open question in `data/out/review_items.csv`, which the teacher answers in the admin area. The rules are in [SPEC.md](SPEC.md), section 5.
+
+To load the result again over an earlier import, before the teacher has started working on the site: `node data/import.mjs --replace`.
