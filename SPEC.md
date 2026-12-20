@@ -161,7 +161,7 @@ The teacher works through every flagged entry in the admin area, not in a spread
 
 - **Database rules**:
   - RLS is on for every table.
-  - Rules live in `supabase/migrations` and are tested: an anonymous user cannot read `works_internal`, `review_items` or admin-only files, and cannot write anything.
+  - Rules live in `supabase/migrations` and are tested (`npm run test:db`, which runs every migration in PGlite, an in-memory Postgres): an anonymous user cannot read `works_internal`, `review_items` or admin-only files, and cannot write anything; a signed-in user who is not an admin cannot write either.
 - **Auth**: sign-ups are disabled. Admins have the `admin` role in `user_roles`.
 - **Keys**: the browser only ever gets the anon key; the service-role key never goes to the browser or into git. `.env*` files are in `.gitignore`.
 - **Files**: the bucket is private and visitors get short-lived signed URLs. Uploads accept PDF and image types only, with a size limit.
@@ -181,7 +181,7 @@ The teacher works through every flagged entry in the admin area, not in a spread
 2. Which works can be public files? The teacher decides this per file.
 3. Create the new Supabase and Vercel projects (before the first import).
 4. Will there be borrowing, reader accounts or subscriptions? Not decided by the teacher yet (section 9).
-5. Works with a translator and no note on the source language (most of them): should they be marked as translated from Japanese, or left blank as "not recorded"? Today the script leaves them blank.
+5. Works with a translator and no note on the source language (most of them) are left blank; entries already show "Translated by …". Revisit only if the teacher asks for the source language.
 
 ## 9. Room to grow: accounts, borrowing, subscriptions
 
