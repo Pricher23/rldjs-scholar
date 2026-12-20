@@ -1,3 +1,4 @@
+import { Link, NavLink } from 'react-router'
 import { SITE_NAME } from '../config'
 import { useI18n, type Lang } from '../lib/i18n'
 
@@ -6,26 +7,30 @@ const LANGS: { code: Lang; label: string }[] = [
   { code: 'ro', label: 'RO' },
 ]
 
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  isActive ? 'font-semibold text-ink no-underline visited:text-ink' : undefined
+
 export function SiteHeader() {
   const { lang, setLang, t } = useI18n()
 
   return (
     <header className="border-b border-ink">
       <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-4 py-3">
-        <a href="/" className="flex items-baseline gap-2 text-heading font-semibold text-ink no-underline visited:text-ink">
+        <Link to="/" className="flex items-baseline gap-2 text-heading font-semibold text-ink no-underline visited:text-ink">
           <span aria-hidden="true" className="inline-block size-3 translate-y-px bg-seal" />
           {SITE_NAME}
-        </a>
+        </Link>
         <nav aria-label={SITE_NAME} className="no-print">
           <ul className="flex gap-5">
             <li>
-              <a href="#search">{t.nav.search}</a>
+              <NavLink to="/search" className={navClass}>
+                {t.nav.search}
+              </NavLink>
             </li>
             <li>
-              <a href="#home">{t.nav.browse}</a>
-            </li>
-            <li>
-              <a href="#about">{t.nav.about}</a>
+              <NavLink to="/about" className={navClass}>
+                {t.nav.about}
+              </NavLink>
             </li>
           </ul>
         </nav>

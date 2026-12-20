@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test:db": "node supabase/tests/database.test.mjs",
-    "data:import": "node data/import.mjs"
+    "data:import": "node data/import.mjs",
+    "db:types": "supabase gen types typescript --remote --schema public > src/lib/database.types.ts"
   },
   "dependencies": {
     "@citation-js/core": "^0.9.0",
@@ -21,7 +22,8 @@
     "@fontsource/source-serif-4": "^5.3.2",
     "@supabase/supabase-js": "^2.120.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.8"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

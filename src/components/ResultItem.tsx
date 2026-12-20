@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useI18n } from '../lib/i18n'
 import type { OtherName, Work } from '../lib/types'
 import { BibEntry } from './BibEntry'
@@ -31,9 +32,9 @@ export function ResultItem({
           {t.cite.button}
         </button>
         {pdf && (
-          <a href={href} className="font-semibold no-underline hover:underline">
+          <Link to={href} className="font-semibold no-underline hover:underline">
             [{t.file.pdf}]
-          </a>
+          </Link>
         )}
       </div>
     </li>

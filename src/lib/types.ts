@@ -1,17 +1,20 @@
-export type WorkType =
-  | 'book'
-  | 'edited_book'
-  | 'book_chapter'
-  | 'journal_article'
-  | 'journal'
-  | 'dictionary'
-  | 'textbook'
-  | 'dissertation'
-  | 'cd_rom'
+// The shapes the interface works with. src/lib/api.ts builds them from database rows,
+// whose raw types are generated into database.types.ts (npm run db:types).
 
-export type Role = 'author' | 'translator' | 'editor' | 'container_editor' | 'series_editor' | 'subject'
+import type { Database } from './database.types'
 
-export type NameOrder = 'family_first' | 'given_first'
+type Enums = Database['public']['Enums']
+
+export type WorkType = Enums['work_type']
+export type Role = Enums['person_role']
+export type NameOrder = Enums['name_order']
+/** Language of an alternative name: English, Japanese script, Romanian. */
+export type NameLang = Enums['name_lang']
+
+export interface OtherName {
+  name: string
+  lang: NameLang
+}
 
 export interface Person {
   id: string
@@ -21,6 +24,7 @@ export interface Person {
   birthYear?: number
   deathYear?: number
   datesNote?: string
+  otherNames: OtherName[]
 }
 
 export interface WorkPerson {
@@ -28,18 +32,24 @@ export interface WorkPerson {
   role: Role
 }
 
+export interface Subject {
+  id: string
+  name: string
+}
+
+export interface Institution {
+  id: string
+  name: string
+  role: string
+}
+
 export interface WorkFile {
+  id: string
   fileName: string
   mimeType: string
   sizeBytes: number
-}
-
-/** Language of an alternative name: English, Japanese script, Romanian. */
-export type NameLang = 'en' | 'ja' | 'ro'
-
-export interface OtherName {
-  name: string
-  lang: NameLang
+  storagePath: string
+  rightsNote?: string
 }
 
 /**
@@ -54,9 +64,12 @@ export interface OriginalWork {
 }
 
 export interface Work {
+  id: string
   publicId: string
   type: WorkType
   title: string
+  /** Titles of this work itself in other languages (most works get theirs through the original). */
+  otherTitles: OtherName[]
   originals: OriginalWork[]
   year?: number
   yearNote?: string
@@ -75,8 +88,10 @@ export interface Work {
   translatedFrom?: string
   url?: string
   notes?: string
+  contents?: string
   people: WorkPerson[]
-  subjects: string[]
+  institutions: Institution[]
+  subjects: Subject[]
   files: WorkFile[]
 }
 
@@ -90,3 +105,6 @@ export const STANDALONE_TYPES: ReadonlySet<WorkType> = new Set([
   'dissertation',
   'cd_rom',
 ])
+
+/** The order people are listed in: on a work page, and as sections on a person's page. */
+export const ROLE_ORDER: Role[] = ['author', 'translator', 'editor', 'container_editor', 'series_editor', 'subject']

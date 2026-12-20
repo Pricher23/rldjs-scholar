@@ -7,11 +7,13 @@ A search site for the **Romanian Language Database of Japanese Studies**: a bibl
 
 ## Status
 
-Design specimen stage. The app currently shows one page with every part of the design (homepage, search results, work page, person page, citation dialog, colors and type) filled with real records, for review on phone and desktop. The spreadsheet cleaning script, the database (tables, access rules, search) and the import are done. The real pages and the admin area come next.
+The public site works against the real database: search with filters, work pages, person pages, citations and the About page. The admin area (signing in, editing records, the review queue, uploading files) comes next, then publishing the site.
+
+The first design was reviewed as a one-page mock-up (commit `71962a2`, folder `src/specimen/`); the real pages follow it.
 
 ## Running it locally
 
-Needs Node.js 22 or later.
+Needs Node.js 22 or later, and a `.env.local` file with the Supabase address and keys (copy `.env.example`; see [The database](#the-database)).
 
 ```sh
 npm install
@@ -28,8 +30,11 @@ npm run build      # type-check and build into dist/
 | `src/lib/i18n.tsx` | All interface text, in English and Romanian. |
 | `src/lib/citationStyles.ts` | The citation styles on offer. Adding one is described at the top of the file. |
 | `src/lib/csl/` | Citation style files from the [CSL project](https://citationstyles.org/) (CC BY-SA 3.0). |
-| `src/components/` | Shared interface pieces. |
-| `src/specimen/` | The design specimen and its sample records. |
+| `src/main.tsx` | The page addresses (`/search`, `/work/RLDJS-0042`, `/person/…`, `/about`). |
+| `src/pages/` | One file per page. |
+| `src/components/` | Shared interface pieces: entries, filters, the citation dialog. |
+| `src/lib/api.ts` | Every read the public pages make from the database. |
+| `src/lib/database.types.ts` | Generated from the database by `npm run db:types`; run it after changing a migration. |
 | `supabase/migrations/` | The database: tables, access rules, search, file storage. |
 | `supabase/tests/` | Checks for the access rules and search (`npm run test:db`). |
 | `data/clean.py` | Turns the spreadsheet into clean CSV files and review items (see below). |

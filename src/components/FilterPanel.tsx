@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useI18n } from '../lib/i18n'
 
 export interface FacetOption {
@@ -34,17 +34,27 @@ function Facet({
   options,
   selected,
   onChange,
+  limit,
 }: {
   legend: string
   options: FacetOption[]
   selected: string[]
   onChange: (next: string[]) => void
+  /** Show only this many at first (chosen ones always show), with a button for the rest. */
+  limit?: number
 }) {
+  const { t } = useI18n()
+  const [expanded, setExpanded] = useState(false)
+  if (options.length === 0) return null
+  const collapsible = limit !== undefined && options.length > limit + 2
+  const shown =
+    collapsible && !expanded ? options.filter((o, i) => i < limit || selected.includes(o.value)) : options
+
   return (
     <fieldset className="border-t border-rule pt-3 pb-4">
       <legend className="float-left mb-2 w-full font-semibold">{legend}</legend>
       <ul className="clear-left space-y-0.5">
-        {options.map((option) => {
+        {shown.map((option) => {
           const checked = selected.includes(option.value)
           return (
             <li key={option.value}>
@@ -66,6 +76,16 @@ function Facet({
           )
         })}
       </ul>
+      {collapsible && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="mt-1 text-link underline underline-offset-[0.15em] hover:text-ink"
+        >
+          {expanded ? t.filters.showFewer : t.filters.showAll(options.length)}
+        </button>
+      )}
     </fieldset>
   )
 }
@@ -76,12 +96,16 @@ export function FilterPanel({
   typeOptions,
   subjectOptions,
   languageOptions,
+  firstYear,
+  lastYear,
 }: {
   filters: FilterState
   onChange: (next: FilterState) => void
   typeOptions: FacetOption[]
   subjectOptions: FacetOption[]
   languageOptions: FacetOption[]
+  firstYear?: number
+  lastYear?: number
 }) {
   const { t } = useI18n()
   const id = useId()
@@ -103,7 +127,7 @@ export function FilterPanel({
               id={`${id}-from`}
               inputMode="numeric"
               maxLength={4}
-              placeholder="1924"
+              placeholder={firstYear ? String(firstYear) : undefined}
               value={filters.yearFrom}
               onChange={(e) => set({ yearFrom: e.target.value.replace(/\D/g, '') })}
               className={inputClass}
@@ -117,7 +141,7 @@ export function FilterPanel({
               id={`${id}-to`}
               inputMode="numeric"
               maxLength={4}
-              placeholder="2010"
+              placeholder={lastYear ? String(lastYear) : undefined}
               value={filters.yearTo}
               onChange={(e) => set({ yearTo: e.target.value.replace(/\D/g, '') })}
               className={inputClass}
@@ -131,6 +155,7 @@ export function FilterPanel({
         options={subjectOptions}
         selected={filters.subjects}
         onChange={(subjects) => set({ subjects })}
+        limit={10}
       />
       <Facet
         legend={t.filters.translatedFrom}

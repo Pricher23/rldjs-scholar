@@ -4,8 +4,49 @@ import type { NameLang, Role, WorkType } from './types'
 export type Lang = 'en' | 'ro'
 
 const en = {
-  nav: { search: 'Search', browse: 'Browse', about: 'About' },
+  nav: { search: 'Search', about: 'About' },
   langSwitch: 'Interface language',
+  skipLink: 'Skip to content',
+  states: {
+    loading: 'Loading…',
+    error: 'This page could not be loaded. Check your connection and try again.',
+    retry: 'Try again',
+  },
+  home: {
+    intro: [
+      'lists Japanese literature and Japanese studies published in Romanian: translations, studies, textbooks, dictionaries and journal articles.',
+      'Each record gives the Romanian edition and, where known, the original Japanese title. Some records include the text itself.',
+    ],
+    records: (n: number) => `${n} records`,
+    byType: 'Publication types',
+    bySubject: 'Most frequent subjects',
+    browseAll: 'Browse all records',
+  },
+  about: {
+    title: 'About',
+    searchTips: 'Searching',
+    tips: [
+      'Diacritics and macrons are optional: kobo finds Kōbō, strain finds străin.',
+      'Small spelling mistakes are forgiven: kawabta finds Kawabata.',
+      'Every word you type must appear in the record: author, translator, title, original title, journal, publisher, series or subject.',
+      'Works can also be found by the English or Japanese title of the original, where one has been added.',
+    ],
+    contact: 'Contact',
+  },
+  notFound: {
+    title: 'Page not found',
+    text: 'There is no page at this address. The link may be mistyped, or the record may have been removed.',
+    work: (id: string) => `There is no record ${id}.`,
+    person: 'There is no person at this address.',
+    search: 'Search the bibliography',
+  },
+  languages: {
+    English: 'English',
+    German: 'German',
+    Russian: 'Russian',
+    French: 'French',
+    Japanese: 'Japanese',
+  } as Record<string, string>,
   search: {
     label: 'Search the bibliography',
     placeholder: 'Title, author, translator, journal, subject…',
@@ -15,6 +56,7 @@ const en = {
     sort: { relevance: 'Relevance', newest: 'Newest first', oldest: 'Oldest first', title: 'Title A–Z' },
     loading: 'Loading results…',
     empty: (q: string) => `No works match “${q}”.`,
+    emptyFiltered: 'No works match these filters.',
     emptyHint: 'Check the spelling, or remove a filter. Diacritics and macrons are optional: kobo finds Kōbō.',
     error: 'The search could not be completed. Check your connection and try again.',
     retry: 'Try again',
@@ -37,6 +79,8 @@ const en = {
     hasFile: 'Only works with a file',
     clear: 'Clear all filters',
     apply: 'Show results',
+    showAll: (n: number) => `Show all ${n}`,
+    showFewer: 'Show fewer',
   },
   workType: {
     book: 'Book',
@@ -73,6 +117,11 @@ const en = {
     originalWork: 'Original work',
     originalWorks: 'Original works',
     otherEditions: 'Other Romanian editions of the same original',
+    otherTitles: 'Also known as',
+    about: 'About',
+    institution: 'Institution',
+    contents: 'Contents',
+    online: 'Online',
     type: 'Type',
     year: 'Year',
     place: 'Place',
@@ -98,6 +147,10 @@ const en = {
     howToGet: 'How to get a copy',
     cite: 'Cite this work',
   },
+  person: {
+    works: (n: number) => (n === 1 ? '1 work' : `${n} works`),
+    otherNames: 'Also written',
+  },
   cite: {
     button: 'Cite',
     title: 'Cite',
@@ -110,14 +163,58 @@ const en = {
     downloads: 'Download for a reference manager',
     note: 'Citations are in English. Check them against your style guide before submitting.',
   },
-  file: { pdf: 'PDF' },
+  file: { pdf: 'PDF', image: 'Image' },
+  footer: {
+    database: 'A bibliography of Japanese literature and studies published in Romanian.',
+  },
 }
 
 type Strings = typeof en
 
 const ro: Strings = {
-  nav: { search: 'Căutare', browse: 'Răsfoire', about: 'Despre' },
+  nav: { search: 'Căutare', about: 'Despre' },
   langSwitch: 'Limba interfeței',
+  skipLink: 'Salt la conținut',
+  states: {
+    loading: 'Se încarcă…',
+    error: 'Pagina nu a putut fi încărcată. Verificați conexiunea și încercați din nou.',
+    retry: 'Încercați din nou',
+  },
+  home: {
+    intro: [
+      'cuprinde literatura japoneză și studiile despre Japonia publicate în limba română: traduceri, studii, manuale, dicționare și articole de revistă.',
+      'Fiecare înregistrare prezintă ediția românească și, acolo unde se cunoaște, titlul original japonez. Unele înregistrări includ și textul.',
+    ],
+    records: (n) => `${n} înregistrări`,
+    byType: 'Tipuri de publicații',
+    bySubject: 'Subiectele cele mai frecvente',
+    browseAll: 'Toate înregistrările',
+  },
+  about: {
+    title: 'Despre',
+    searchTips: 'Căutarea',
+    tips: [
+      'Diacriticele și macronul sunt opționale: kobo găsește Kōbō, strain găsește străin.',
+      'Micile greșeli de scriere sunt tolerate: kawabta găsește Kawabata.',
+      'Fiecare cuvânt căutat trebuie să apară în înregistrare: autor, traducător, titlu, titlu original, revistă, editură, colecție sau subiect.',
+      'Lucrările pot fi găsite și după titlul englez sau japonez al originalului, acolo unde a fost adăugat.',
+    ],
+    contact: 'Contact',
+  },
+  notFound: {
+    title: 'Pagina nu există',
+    text: 'Nu există nicio pagină la această adresă. Este posibil ca legătura să fie greșită sau ca înregistrarea să fi fost ștearsă.',
+    work: (id) => `Nu există înregistrarea ${id}.`,
+    person: 'Nu există nicio persoană la această adresă.',
+    search: 'Caută în bibliografie',
+  },
+  languages: {
+    English: 'engleză',
+    German: 'germană',
+    Russian: 'rusă',
+    French: 'franceză',
+    Japanese: 'japoneză',
+  },
   search: {
     label: 'Caută în bibliografie',
     placeholder: 'Titlu, autor, traducător, revistă, subiect…',
@@ -127,6 +224,7 @@ const ro: Strings = {
     sort: { relevance: 'Relevanță', newest: 'Cele mai noi', oldest: 'Cele mai vechi', title: 'Titlu A–Z' },
     loading: 'Se încarcă rezultatele…',
     empty: (q) => `Nicio lucrare nu corespunde căutării „${q}”.`,
+    emptyFiltered: 'Nicio lucrare nu corespunde acestor filtre.',
     emptyHint: 'Verificați ortografia sau eliminați un filtru. Diacriticele și macronul sunt opționale: kobo găsește Kōbō.',
     error: 'Căutarea nu a putut fi efectuată. Verificați conexiunea și încercați din nou.',
     retry: 'Încercați din nou',
@@ -149,6 +247,8 @@ const ro: Strings = {
     hasFile: 'Doar lucrări cu fișier',
     clear: 'Șterge toate filtrele',
     apply: 'Arată rezultatele',
+    showAll: (n) => `Arată toate cele ${n}`,
+    showFewer: 'Arată mai puține',
   },
   workType: {
     book: 'Carte',
@@ -185,6 +285,11 @@ const ro: Strings = {
     originalWork: 'Opera originală',
     originalWorks: 'Operele originale',
     otherEditions: 'Alte ediții românești ale aceleiași opere',
+    otherTitles: 'Cunoscută și ca',
+    about: 'Despre',
+    institution: 'Instituția',
+    contents: 'Cuprins',
+    online: 'Online',
     type: 'Tip',
     year: 'An',
     place: 'Locul',
@@ -210,6 +315,10 @@ const ro: Strings = {
     howToGet: 'Cum obțineți un exemplar',
     cite: 'Citează această lucrare',
   },
+  person: {
+    works: (n) => (n === 1 ? '1 lucrare' : `${n} lucrări`),
+    otherNames: 'Scris și',
+  },
   cite: {
     button: 'Citează',
     title: 'Citează',
@@ -222,7 +331,10 @@ const ro: Strings = {
     downloads: 'Descarcă pentru un manager de referințe',
     note: 'Citările sunt în limba engleză. Verificați-le după ghidul de stil înainte de predare.',
   },
-  file: { pdf: 'PDF' },
+  file: { pdf: 'PDF', image: 'Imagine' },
+  footer: {
+    database: 'O bibliografie a literaturii și a studiilor japoneze publicate în limba română.',
+  },
 }
 
 const STRINGS: Record<Lang, Strings> = { en, ro }

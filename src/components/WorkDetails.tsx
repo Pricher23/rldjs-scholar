@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { getFileLinks } from '../lib/api'
 import { buildCitations, type Citations } from '../lib/citations'
 import { enDash, formatBytes, lifeDates } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { SafeHtml } from '../lib/safeHtml'
-import type { Role, Work } from '../lib/types'
+import { useAsync } from '../lib/useAsync'
+import { ROLE_ORDER, type OtherName, type Work } from '../lib/types'
 import { PersonName } from './PersonName'
-
-const ROLE_ORDER: Role[] = ['author', 'translator', 'editor', 'container_editor', 'series_editor']
 
 /**
  * The Japanese original(s) under the title: romanized title, Japanese script, and any other
@@ -14,7 +15,7 @@ const ROLE_ORDER: Role[] = ['author', 'translator', 'editor', 'container_editor'
  */
 export function OriginalWorks({ work }: { work: Work }) {
   const { t } = useI18n()
-  if (work.originals.length === 0) return null
+  if (work.originals.length === 0) return <OtherTitles titles={work.otherTitles} />
   return (
     <div className="mt-1 space-y-0.5">
       <p className="text-ink-2">{work.originals.length > 1 ? t.work.originalWorks : t.work.originalWork}</p>
@@ -40,7 +41,28 @@ export function OriginalWorks({ work }: { work: Work }) {
           </p>
         )
       })}
+      <OtherTitles titles={work.otherTitles} />
     </div>
+  )
+}
+
+/** Titles added to the work itself, for works with no Japanese original (studies, textbooks…). */
+function OtherTitles({ titles }: { titles: OtherName[] }) {
+  const { t } = useI18n()
+  if (titles.length === 0) return null
+  return (
+    <p className="mt-1 text-ink-2">
+      {t.work.otherTitles}:{' '}
+      {titles.map((n, i) => (
+        <span key={n.name}>
+          {i > 0 && ' · '}
+          <span className="font-serif text-body text-ink" lang={n.lang}>
+            {n.name}
+          </span>{' '}
+          ({t.nameLang[n.lang]})
+        </span>
+      ))}
+    </p>
   )
 }
 
@@ -69,11 +91,16 @@ export function WorkDataBlock({ work, personHref }: { work: Work; personHref: (i
       </h2>
       <dl>
         {people.map(({ person, role }) => (
-          <Row key={`${role}-${person.id}`} label={t.role[role]}>
-            <a href={personHref(person.id)}>
+          <Row key={`${role}-${person.id}`} label={role === 'subject' ? w.about : t.role[role]}>
+            <Link to={personHref(person.id)}>
               <PersonName person={person} />
-            </a>
+            </Link>
             {lifeDates(person) && <span className="text-ink-2 tabular-nums"> ({lifeDates(person)})</span>}
+          </Row>
+        ))}
+        {work.institutions.map((i) => (
+          <Row key={i.id} label={w.institution}>
+            {i.name}
           </Row>
         ))}
         <Row label={w.type}>{t.workType[work.type]}</Row>
@@ -109,7 +136,16 @@ export function WorkDataBlock({ work, personHref }: { work: Work; personHref: (i
             <span className="tabular-nums">{work.issn}</span>
           </Row>
         )}
-        {work.translatedFrom && <Row label={w.translatedFrom}>{work.translatedFrom}</Row>}
+        {work.translatedFrom && (
+          <Row label={w.translatedFrom}>{t.languages[work.translatedFrom] ?? work.translatedFrom}</Row>
+        )}
+        {work.url && (
+          <Row label={w.online}>
+            <a href={work.url} rel="noopener noreferrer" target="_blank" className="break-all">
+              {work.url}
+            </a>
+          </Row>
+        )}
       </dl>
       <p className="mt-1 border-t border-ink pt-1.5 text-small text-ink-2">
         {w.recordId} <span className="tabular-nums">{work.publicId}</span>
@@ -120,6 +156,10 @@ export function WorkDataBlock({ work, personHref }: { work: Work; personHref: (i
 
 export function WorkFiles({ work }: { work: Work }) {
   const { t } = useI18n()
+  // The bucket is private: each file gets a link that works for an hour.
+  const links = useAsync(() => getFileLinks(work), [work])
+  const urls = links.status === 'ready' ? links.data : new Map<string, string>()
+
   return (
     <section aria-labelledby="work-files">
       <h2 id="work-files" className="mb-2 text-heading font-semibold">
@@ -129,18 +169,31 @@ export function WorkFiles({ work }: { work: Work }) {
         <p className="text-ink-2">{t.work.noFiles}</p>
       ) : (
         <ul>
-          {work.files.map((file) => (
-            <li key={file.fileName} className="flex flex-wrap items-baseline gap-x-4 border-b border-rule py-2">
-              <span className="font-serif">{file.fileName}</span>
-              <span className="text-ink-2 tabular-nums">
-                {t.file.pdf}, {formatBytes(file.sizeBytes)}
-              </span>
-              <a href="#work">{t.work.read}</a>
-              <a href="#work">{t.work.download}</a>
-            </li>
-          ))}
+          {work.files.map((file) => {
+            const url = urls.get(file.storagePath)
+            return (
+              <li key={file.id} className="border-b border-rule py-2">
+                <div className="flex flex-wrap items-baseline gap-x-4">
+                  <span className="font-serif">{file.fileName}</span>
+                  <span className="text-ink-2 tabular-nums">
+                    {file.mimeType === 'application/pdf' ? t.file.pdf : t.file.image}, {formatBytes(file.sizeBytes)}
+                  </span>
+                  {url && (
+                    <>
+                      <a href={url} target="_blank" rel="noopener noreferrer">
+                        {t.work.read}
+                      </a>
+                      <a href={`${url}&download=${encodeURIComponent(file.fileName)}`}>{t.work.download}</a>
+                    </>
+                  )}
+                </div>
+                {file.rightsNote && <p className="mt-1 text-small text-ink-2">{file.rightsNote}</p>}
+              </li>
+            )
+          })}
         </ul>
       )}
+      {links.status === 'error' && <p className="mt-2 text-ink-2">{t.states.error}</p>}
     </section>
   )
 }

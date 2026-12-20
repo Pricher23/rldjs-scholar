@@ -90,7 +90,7 @@ Both are self-hosted with `@fontsource`. This also avoids sending visitors' IP a
 
 ## 5. Process
 
-1. **Specimen page first**: before any real UI, build one static page with the tokens, the type scale, a result list, a work page and the citation modal. We review it together in the browser on phone and desktop.
+1. **Specimen page first** (done; kept in git history at commit `71962a2`): before any real UI, build one static page with the tokens, the type scale, a result list, a work page and the citation modal. We review it together in the browser on phone and desktop.
 2. **Check against the ban list**: every UI change is compared with section 2 before it is merged.
 3. **Screenshot review** next to the references in section 1, at each milestone.
 4. **Anyone designing for the site**, person or tool, gets this file as their brief, so they follow this direction instead of their own defaults.

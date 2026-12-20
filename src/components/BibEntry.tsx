@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { enDash, peopleWithRole } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { STANDALONE_TYPES, type Person, type Role, type Work } from '../lib/types'
@@ -44,9 +45,9 @@ export function BibEntry({
   const standalone = STANDALONE_TYPES.has(work.type)
 
   const title = (
-    <a href={href} className={standalone ? 'italic' : undefined}>
+    <Link to={href} lang="ro" className={standalone ? 'italic' : undefined}>
       {standalone ? work.title : `${e.openQuote}${work.title}${e.closeQuote}`}
-    </a>
+    </Link>
   )
   const year = work.year ? String(work.year) : (work.yearNote ?? e.noDate)
   // A journal's city adds nothing to an article reference, so articles show no imprint.
