@@ -177,6 +177,157 @@ check('cannot hand out admin rights from the site', denied(await as(db, 'admin',
 check('cannot give a file an unsupported type',
   denied(await as(db, 'admin', "insert into work_files (work_id, storage_path, file_name, mime_type, size_bytes) values ('10000000-0000-0000-0000-000000000001', 'a.exe', 'a.exe', 'application/x-msdownload', 10)")))
 
+// ── Admin functions ──────────────────────────────────────────────────────────
+
+console.log('\nSaving works, questions and merging people')
+const payload = (extra = {}) => JSON.stringify({
+  id: null,
+  work: { type: 'book', title: '  Carte nouă ', year: '2001', volumes: '', place: 'Iași' },
+  comments: 'private',
+  people: [
+    { person_id: '20000000-0000-0000-0000-000000000003', role: 'translator' },
+    { person_id: '20000000-0000-0000-0000-000000000001', role: 'author' },
+    { person_id: '20000000-0000-0000-0000-000000000002', role: 'author' },
+  ],
+  subject_ids: ['40000000-0000-0000-0000-000000000001'],
+  originals: [
+    { id: '30000000-0000-0000-0000-000000000001', title: 'Meijin', other_names: [{ name: 'The Master of Go', lang: 'en' }] },
+    { id: null, title: 'Suna no onna', other_names: [{ name: 'The Woman in the Dunes', lang: 'en' }, { name: '', lang: 'ja' }] },
+  ],
+  other_names: [{ name: 'A new book', lang: 'en' }],
+  ...extra,
+})
+check('visitors cannot save a work', denied(await as(db, 'anon', 'select save_work($1::jsonb)', [payload()])))
+{
+  const r = await as(db, 'reader', 'select save_work($1::jsonb)', [payload()])
+  check('signed-in non-admins cannot save a work', denied(r) && /Only admins/.test(r.error), r.error)
+}
+{
+  // Several statements in one transaction, as the admin.
+  await db.exec(`begin; set local role authenticated; select set_config('request.jwt.claim.sub', '${ADMIN}', true);`)
+  try {
+    const id = (await db.query('select save_work($1::jsonb) as id', [payload()])).rows[0].id
+    const w = (await db.query('select * from works where public_id = $1', [id])).rows[0]
+    check('admins can add a work, which gets a public id', /^RLDJS-\d{4}$/.test(id) && w.title === 'Carte nouă' && w.year === 2001 && w.volumes === null)
+    const people = (await db.query('select role, position, person_id from work_people where work_id = $1 order by role, position', [w.id])).rows
+    check('people are saved in order within each role',
+      people.length === 3 && people[0].role === 'author' && people[0].position === 0 && people[1].position === 1 && people[2].role === 'translator' && people[2].position === 0,
+      JSON.stringify(people))
+    const originals = (await db.query('select o.title, wo.position from work_originals wo join original_works o on o.id = wo.original_work_id where wo.work_id = $1 order by wo.position', [w.id])).rows
+    check('a new original is created and linked', originals.length === 2 && originals[1].title === 'Suna no onna')
+    const dunes = (await db.query("select count(*)::int as n from other_names where name = 'The Woman in the Dunes'")).rows[0].n
+    const blank = (await db.query("select count(*)::int as n from other_names where name = ''")).rows[0].n
+    check('other titles are saved, empty ones skipped', dunes === 1 && blank === 0)
+    check('the private notes are saved', (await db.query('select comments from works_internal where work_id = $1', [w.id])).rows[0]?.comments === 'private')
+
+    // Edit it: drop the new original, change the title, remove a person.
+    await db.query('select save_work($1::jsonb)', [payload({
+      id: w.id,
+      work: { type: 'book', title: 'Carte schimbată', year: '' },
+      people: [{ person_id: '20000000-0000-0000-0000-000000000001', role: 'author' }],
+      originals: [{ id: '30000000-0000-0000-0000-000000000001', title: 'Meijin', other_names: [{ name: 'The Master of Go', lang: 'en' }, { name: '名人', lang: 'ja' }] }],
+    })])
+    const edited = (await db.query('select title, year, public_id from works where id = $1', [w.id])).rows[0]
+    check('saving again updates the same record', edited.title === 'Carte schimbată' && edited.year === null && edited.public_id === id)
+    check('removed people are unlinked', (await db.query('select count(*)::int as n from work_people where work_id = $1', [w.id])).rows[0].n === 1)
+    check('an original no edition uses any more is removed', (await db.query("select count(*)::int as n from original_works where title = 'Suna no onna'")).rows[0].n === 0)
+    // Save again, keeping an original that only this work uses.
+    const only = (await db.query("select o.id from work_originals wo join original_works o on o.id = wo.original_work_id where wo.work_id = $1", [w.id])).rows[0].id
+    await db.query('select save_work($1::jsonb)', [payload({
+      id: w.id,
+      work: { type: 'book', title: 'Carte schimbată' },
+      people: [],
+      originals: [{ id: only, title: 'Meijin', other_names: [{ name: 'The Master of Go', lang: 'en' }, { name: '名人', lang: 'ja' }] }],
+    })])
+    check('saving again keeps an original only this work uses', (await db.query('select count(*)::int as n from work_originals where work_id = $1 and original_work_id = $2', [w.id, only])).rows[0].n === 1)
+    await db.query("insert into original_works (id, title) values ('30000000-0000-0000-0000-0000000000ff', 'Solo')")
+    await db.query("insert into work_originals values ($1, '30000000-0000-0000-0000-0000000000ff', 1)", [w.id])
+    await db.query('select save_work($1::jsonb)', [payload({
+      id: w.id, work: { type: 'book', title: 'Carte schimbată' }, people: [],
+      originals: [{ id: '30000000-0000-0000-0000-0000000000ff', title: 'Solo', other_names: [{ name: 'Alone', lang: 'en' }] }],
+    })])
+    check("…and its other titles", (await db.query("select count(*)::int as n from other_names where original_work_id = '30000000-0000-0000-0000-0000000000ff'")).rows[0].n === 1)
+    check("an original's other titles are shared by every edition",
+      (await db.query("select count(*)::int as n from other_names where original_work_id = '30000000-0000-0000-0000-000000000001'")).rows[0].n === 2)
+  } catch (error) {
+    check('saving works as admin', false, error.message)
+  } finally {
+    await db.exec('rollback;')
+  }
+}
+{
+  const left = await as(db, 'admin', `with gone as (delete from works where id = '10000000-0000-0000-0000-000000000002' returning id)
+    select (select count(*)::int from gone) as deleted`)
+  await db.exec(`begin; set local role authenticated; select set_config('request.jwt.claim.sub', '${ADMIN}', true);`)
+  let n = -1
+  try {
+    await db.query("delete from works where id = '10000000-0000-0000-0000-000000000002'")
+    n = (await db.query("select count(*)::int as n from original_works where id = '30000000-0000-0000-0000-000000000001'")).rows[0].n
+  } finally {
+    await db.exec('rollback;')
+  }
+  check('deleting a work removes an original no other edition uses', left.rows?.[0]?.deleted === 1 && n === 0, `${JSON.stringify(left)} ${n}`)
+}
+{
+  const r = await as(db, 'admin', 'select save_work($1::jsonb)', [payload({ work: { type: 'book', title: 'x', year: '99999' } })])
+  check('an impossible year is refused, and nothing is saved', denied(r))
+  const bad = await as(db, 'admin', 'select save_work($1::jsonb)', [payload({ work: { type: 'book', title: 'x', url: 'javascript:alert(1)' } })])
+  check('a link that is not http(s) is refused', denied(bad))
+}
+{
+  await db.exec(`insert into review_items (id, work_id, kind, field, current_value) values
+    ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'unknown_value', 'works.year', '???'),
+    ('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000003', 'unknown_value', 'works.publisher', '???'),
+    ('60000000-0000-0000-0000-000000000003', null, 'name_merge', 'people', 'x');
+    update works set needs_review = true, year = null, year_note = '[19--]' where id = '10000000-0000-0000-0000-000000000003';`)
+  check('visitors cannot answer questions', denied(await as(db, 'anon', "select answer_question('60000000-0000-0000-0000-000000000001', '1977')")))
+  check('non-admins cannot answer questions', denied(await as(db, 'reader', "select answer_question('60000000-0000-0000-0000-000000000001', '1977')")))
+  const notYear = await as(db, 'admin', "select answer_question('60000000-0000-0000-0000-000000000001', 'about 1977')")
+  check('a year answer must be a year', denied(notYear) && /digits/.test(notYear.error), notYear.error)
+  check('a people question is not answered directly', denied(await as(db, 'admin', "select answer_question('60000000-0000-0000-0000-000000000003', 'x')")))
+
+  await db.exec(`begin; set local role authenticated; select set_config('request.jwt.claim.sub', '${ADMIN}', true);`)
+  try {
+    await db.query("select answer_question('60000000-0000-0000-0000-000000000001', ' 1977 ')")
+    const w = (await db.query("select year, year_note, needs_review from works where id = '10000000-0000-0000-0000-000000000003'")).rows[0]
+    check('answering a year fills it in and clears the note', w.year === 1977 && w.year_note === null)
+    check('the work still needs review while a question is open', w.needs_review === true)
+    await db.query("select close_question('60000000-0000-0000-0000-000000000002', 'rejected')")
+    check('closing the last question clears needs review',
+      (await db.query("select needs_review from works where id = '10000000-0000-0000-0000-000000000003'")).rows[0].needs_review === false)
+    const statuses = (await db.query("select status, resolved_by from review_items where work_id = '10000000-0000-0000-0000-000000000003' order by field desc")).rows
+    check('each question records who closed it and how', statuses[0].status === 'accepted' && statuses[1].status === 'rejected' && statuses[0].resolved_by === ADMIN, JSON.stringify(statuses))
+    let twice = ''
+    try { await db.query("select close_question('60000000-0000-0000-0000-000000000002', 'edited')") } catch (e) { twice = e.message }
+    check('a closed question cannot be closed again', /already been closed/.test(twice), twice)
+  } catch (error) {
+    check('answering questions as admin', false, error.message)
+  } finally {
+    await db.exec('rollback;')
+  }
+  // Put the sample record back as the search checks below expect it.
+  await db.exec(`delete from review_items where id::text like '60000000-%';
+    update works set year = 1977, year_note = null, needs_review = false where id = '10000000-0000-0000-0000-000000000003';`)
+}
+{
+  check('non-admins cannot merge people', denied(await as(db, 'reader', "select merge_people('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002')")))
+  await db.exec(`begin; set local role authenticated; select set_config('request.jwt.claim.sub', '${ADMIN}', true);`)
+  try {
+    await db.query("update people set birth_year = 1899 where id = '20000000-0000-0000-0000-000000000002'")
+    await db.query("insert into other_names (person_id, name, lang) values ('20000000-0000-0000-0000-000000000002', '川端康成', 'ja')")
+    await db.query("select merge_people('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002')")
+    const kept = (await db.query("select birth_year from people where id = '20000000-0000-0000-0000-000000000001'")).rows[0]
+    const works = (await db.query("select count(*)::int as n from work_people where person_id = '20000000-0000-0000-0000-000000000001'")).rows[0].n
+    const gone = (await db.query("select count(*)::int as n from people where id = '20000000-0000-0000-0000-000000000002'")).rows[0].n
+    const names = (await db.query("select count(*)::int as n from other_names where person_id = '20000000-0000-0000-0000-000000000001'")).rows[0].n
+    check('merging moves works, names and dates, then removes the other person', works === 2 && gone === 0 && kept.birth_year === 1899 && names === 1)
+  } catch (error) {
+    check('merging people as admin', false, error.message)
+  } finally {
+    await db.exec('rollback;')
+  }
+}
+
 // ── Search ───────────────────────────────────────────────────────────────────
 
 const search = async (query, extra = '') =>

@@ -6,6 +6,7 @@ import { ErrorState, PageLoading } from '../components/States'
 import { CitationBox, OriginalWorks, WorkDataBlock, WorkFiles } from '../components/WorkDetails'
 import { SITE_NAME } from '../config'
 import { getOtherEditions, getSettings, getWork } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { personHref, subjectHref, workHref } from '../lib/routes'
 import type { Work } from '../lib/types'
@@ -52,11 +53,19 @@ function HowToGetACopy() {
 function WorkView({ work }: { work: Work }) {
   const { t } = useI18n()
   const [citing, setCiting] = useState(false)
+  const { isAdmin } = useAuth()
   useDocumentTitle(work.title, SITE_NAME)
 
   return (
     <article className="max-w-3xl">
-      <p className="text-ink-2">{t.workType[work.type]}</p>
+      <p className="flex flex-wrap gap-x-4 text-ink-2">
+        {t.workType[work.type]}
+        {isAdmin && (
+          <Link to={`/admin/work/${work.publicId}`} className="no-print font-semibold">
+            {t.admin.edit}
+          </Link>
+        )}
+      </p>
       <h1 lang="ro" className="mt-1 max-w-measure font-serif text-title font-semibold">
         {work.title}
       </h1>

@@ -133,7 +133,8 @@ Rules:
 What the spreadsheet does not say (about 60 items: missing years, publishers, translators and page counts marked `???`, ISBNs that fail their check digit, three name questions) is listed in the admin area, not in a spreadsheet.
 
 - Each item shows the work, the field, what the spreadsheet had and the question.
-- Actions: **fill in** the value (written to the work or person), or **dismiss** (nobody knows; keep it empty).
+- Actions: **fill in** the value (written straight into the work), **fixed in the record** (when the answer needed a fuller edit, such as merging two people), or **leave empty** (nobody knows).
+- Only simple fields (year, publisher, place, pages, page range, ISBN, ISSN, translated-from, edition, series) can be filled in from the list; the rest open the editor.
 - When a work has no open items left, `needs_review` is cleared.
 
 ## 6. Tech

@@ -621,7 +621,18 @@ export type Database = {
       }
     }
     Functions: {
+      answer_question: {
+        Args: { answer: string; item: string }
+        Returns: undefined
+      }
       can_read_file: { Args: { file_id: string }; Returns: boolean }
+      close_question: {
+        Args: {
+          item: string
+          outcome: Database["public"]["Enums"]["review_status"]
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: { wanted: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
@@ -633,7 +644,14 @@ export type Database = {
           name: string
         }[]
       }
+      merge_people: {
+        Args: { keep: string; remove: string }
+        Returns: undefined
+      }
       normalize_text: { Args: { value: string }; Returns: string }
+      refresh_needs_review: { Args: { target: string }; Returns: undefined }
+      require_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_work: { Args: { payload: Json }; Returns: string }
       search_facets: {
         Args: {
           has_file?: boolean

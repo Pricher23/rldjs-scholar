@@ -7,7 +7,10 @@ A search site for the **Romanian Language Database of Japanese Studies**: a bibl
 
 ## Status
 
-The public site works against the real database: search with filters, work pages, person pages, citations and the About page. The admin area (signing in, editing records, the review queue, uploading files) comes next, then publishing the site.
+The public site and the admin area both work against the real database. Publishing the site on the web comes next.
+
+- **Public:** search with filters, work and person pages, citations, the About page.
+- **Admin** (`/admin`, after signing in): add, edit and delete works and people, merge a person written two ways, rename subjects and give them other names, upload files and choose who sees them, answer the open questions, edit the site's texts (About, "How to get a copy", contact address), change your password.
 
 The first design was reviewed as a one-page mock-up (commit `71962a2`, folder `src/specimen/`); the real pages follow it.
 
@@ -34,9 +37,10 @@ npm run build      # type-check and build into dist/
 | `src/pages/` | One file per page. |
 | `src/components/` | Shared interface pieces: entries, filters, the citation dialog. |
 | `src/lib/api.ts` | Every read the public pages make from the database. |
+| `src/admin/` | The admin area. `adminApi.ts` holds every change it makes; `strings.ts` its interface text. |
 | `src/lib/database.types.ts` | Generated from the database by `npm run db:types`; run it after changing a migration. |
 | `supabase/migrations/` | The database: tables, access rules, search, file storage. |
-| `supabase/tests/` | Checks for the access rules and search (`npm run test:db`). |
+| `supabase/tests/` | Checks for the access rules, search and admin changes (`npm run test:db`). |
 | `data/clean.py` | Turns the spreadsheet into clean CSV files, a list of what it changed, and open questions (see below). |
 | `data/diacritics.json` | Restored Romanian spelling for text the spreadsheet writes without diacritics. |
 | `data/RLDJS.xls`, `data/out/` | The spreadsheet and the cleaned files. **Not in git**: they hold the compiler's private notes, and this repository is public. Ask the project's owner for a copy. |
@@ -66,6 +70,7 @@ In the Supabase dashboard, once:
    ```
 
    To remove an admin, delete their row from `user_roles`.
+4. The teacher signs in at `/admin/login` and can change the password under **Site texts**. A forgotten password is reset from **Authentication → Users** in the dashboard.
 
 ### Loading the spreadsheet
 

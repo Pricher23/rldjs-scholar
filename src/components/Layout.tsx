@@ -26,6 +26,9 @@ export function Layout() {
           <Link to="/about" className="no-print">
             {t.nav.about}
           </Link>
+          <Link to="/admin" className="no-print ml-auto">
+            {t.admin.signIn}
+          </Link>
         </div>
       </footer>
       <ScrollRestoration />

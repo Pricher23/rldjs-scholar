@@ -1,9 +1,10 @@
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { BibEntry } from '../components/BibEntry'
 import { PersonName } from '../components/PersonName'
 import { ErrorState, PageLoading } from '../components/States'
 import { SITE_NAME } from '../config'
 import { getPerson } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { displayName, lifeDates } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { workHref } from '../lib/routes'
@@ -13,6 +14,7 @@ import { NotFound } from './NotFoundPage'
 
 function PersonView({ person, works }: { person: Person; works: { role: Role; work: Work }[] }) {
   const { t, lang } = useI18n()
+  const { isAdmin } = useAuth()
   useDocumentTitle(displayName(person), SITE_NAME)
   const count = new Set(works.map((w) => w.work.id)).size
   const groups = ROLE_ORDER.map((role) => ({ role, works: works.filter((w) => w.role === role).map((w) => w.work) })).filter(
@@ -25,6 +27,13 @@ function PersonView({ person, works }: { person: Person; works: { role: Role; wo
         <PersonName person={person} />
       </h1>
       {lifeDates(person) && <p className="text-ink-2 tabular-nums">{lifeDates(person)}</p>}
+      {isAdmin && (
+        <p className="no-print">
+          <Link to={`/admin/person/${person.id}`} className="font-semibold">
+            {t.admin.edit}
+          </Link>
+        </p>
+      )}
       {person.otherNames.length > 0 && (
         <p className="mt-1 text-ink-2">
           {t.person.otherNames}:{' '}

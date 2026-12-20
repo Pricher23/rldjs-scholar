@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router'
 import { SITE_NAME } from '../config'
+import { useAuth } from '../lib/auth'
 import { useI18n, type Lang } from '../lib/i18n'
 
 const LANGS: { code: Lang; label: string }[] = [
@@ -12,6 +13,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 export function SiteHeader() {
   const { lang, setLang, t } = useI18n()
+  const { isAdmin } = useAuth()
 
   return (
     <header className="border-b border-ink">
@@ -32,6 +34,13 @@ export function SiteHeader() {
                 {t.nav.about}
               </NavLink>
             </li>
+            {isAdmin && (
+              <li>
+                <NavLink to="/admin" className={navClass}>
+                  {t.admin.nav}
+                </NavLink>
+              </li>
+            )}
           </ul>
         </nav>
         <div role="group" aria-label={t.langSwitch} className="no-print ml-auto flex gap-1">

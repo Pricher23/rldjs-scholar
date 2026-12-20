@@ -248,6 +248,11 @@ export function getSettings(): Promise<Settings> {
   return settings
 }
 
+/** After the teacher edits the texts, the next read loads them fresh. */
+export function clearSettingsCache() {
+  settings = undefined
+}
+
 /** Short-lived links to a work's files. The bucket is private; only files marked public can be signed. */
 export async function getFileLinks(work: Work): Promise<Map<string, string>> {
   if (work.files.length === 0) return new Map()

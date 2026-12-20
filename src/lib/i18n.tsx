@@ -167,6 +167,7 @@ const en = {
   footer: {
     database: 'A bibliography of Japanese literature and studies published in Romanian.',
   },
+  admin: { nav: 'Admin', edit: 'Edit', signIn: 'Admin' },
 }
 
 type Strings = typeof en
@@ -335,6 +336,7 @@ const ro: Strings = {
   footer: {
     database: 'O bibliografie a literaturii și a studiilor japoneze publicate în limba română.',
   },
+  admin: { nav: 'Administrare', edit: 'Modifică', signIn: 'Administrare' },
 }
 
 const STRINGS: Record<Lang, Strings> = { en, ro }
