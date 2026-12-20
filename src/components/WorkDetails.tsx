@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { getFileLinks } from '../lib/api'
 import { buildCitations, type Citations } from '../lib/citations'
@@ -154,11 +154,38 @@ export function WorkDataBlock({ work, personHref }: { work: Work; personHref: (i
   )
 }
 
+/** Links are signed for an hour (api.ts) and renewed after 45 minutes. */
+const LINK_RENEW_MS = 45 * 60_000
+
 export function WorkFiles({ work }: { work: Work }) {
   const { t } = useI18n()
-  // The bucket is private: each file gets a link that works for an hour.
-  const links = useAsync(() => getFileLinks(work), [work])
-  const urls = links.status === 'ready' ? links.data : new Map<string, string>()
+  // The bucket is private: each file gets a link that works for an hour. The links are renewed
+  // before then, and at once when the visitor comes back to a tab left open for a long time.
+  const [round, setRound] = useState(0)
+  const signedAt = useRef(Date.now())
+  useEffect(() => {
+    if (work.files.length === 0) return
+    const renew = () => {
+      if (Date.now() - signedAt.current < LINK_RENEW_MS) return
+      signedAt.current = Date.now()
+      setRound((n) => n + 1)
+    }
+    const timer = setInterval(renew, 60_000)
+    const onVisible = () => document.visibilityState === 'visible' && renew()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', renew)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', renew)
+    }
+  }, [work.files.length])
+  const links = useAsync(() => getFileLinks(work), [work, round])
+  // While new links load, the previous ones (still valid for a few minutes) stay on screen.
+  const lastUrls = useRef(new Map<string, string>())
+  if (links.status === 'ready') lastUrls.current = links.data
+  const urls = lastUrls.current
+  const ready = links.status === 'ready' || urls.size > 0
 
   return (
     <section aria-labelledby="work-files">
@@ -187,13 +214,18 @@ export function WorkFiles({ work }: { work: Work }) {
                     </>
                   )}
                 </div>
+                {ready && !url && <p className="mt-1 text-small text-ink-2">{t.states.fileMissing}</p>}
                 {file.rightsNote && <p className="mt-1 text-small text-ink-2">{file.rightsNote}</p>}
               </li>
             )
           })}
         </ul>
       )}
-      {links.status === 'error' && <p className="mt-2 text-ink-2">{t.states.error}</p>}
+      {links.status === 'error' && urls.size === 0 && (
+        <p role="alert" className="mt-2 text-ink-2">
+          {links.problem === 'offline' ? t.states.offline : t.states.filesError}
+        </p>
+      )}
     </section>
   )
 }

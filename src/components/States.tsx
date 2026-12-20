@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n'
 
 /** Placeholder rows the height of real entries, so nothing jumps when the results arrive. */
@@ -28,14 +29,48 @@ export function PageLoading() {
   )
 }
 
-export function ErrorState({ message, onRetry }: { message?: string; onRetry: () => void }) {
+/**
+ * A part of the page that could not load, with a retry button. The message says whether the
+ * visitor is offline or the database is down; `message` replaces the general wording.
+ */
+export function ErrorState({
+  problem = 'unknown',
+  message,
+  onRetry,
+}: {
+  problem?: 'offline' | 'server' | 'unknown'
+  message?: string
+  onRetry: () => void
+}) {
   const { t } = useI18n()
+  const text = problem === 'offline' ? t.states.offline : problem === 'server' ? t.states.server : (message ?? t.states.error)
   return (
     <div role="alert" className="max-w-measure py-6">
-      <p className="font-serif text-body">{message ?? t.states.error}</p>
+      <p className="font-serif text-body">{text}</p>
       <button type="button" onClick={onRetry} className="mt-3 rounded-sm border border-ink-2 px-3 py-1 font-semibold hover:bg-rule">
         {t.states.retry}
       </button>
     </div>
+  )
+}
+
+/** A thin notice under the header while the browser has no connection. */
+export function OfflineBanner() {
+  const { t } = useI18n()
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+  if (!offline) return null
+  return (
+    <p role="status" className="border-b border-seal bg-paper px-4 py-2 text-center font-semibold text-seal">
+      {t.states.offlineBanner}
+    </p>
   )
 }

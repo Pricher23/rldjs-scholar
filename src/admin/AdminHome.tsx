@@ -13,7 +13,7 @@ export function AdminHome() {
   const overview = useAsync(loadOverview, [])
 
   if (overview.status === 'loading') return <PageLoading />
-  if (overview.status === 'error') return <ErrorState onRetry={overview.retry} />
+  if (overview.status === 'error') return <ErrorState problem={overview.problem} onRetry={overview.retry} />
   const { works, questions, recent } = overview.data
   const date = new Intl.DateTimeFormat(lang === 'ro' ? 'ro-RO' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 

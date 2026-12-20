@@ -28,7 +28,7 @@ import {
   type WorkField,
 } from './adminApi'
 import { useAdminStrings } from './strings'
-import { buttonClass, errorMessage, Field, inputClass, OtherNamesEditor, Picker, Section, Status } from './ui'
+import { buttonClass, Field, inputClass, OtherNamesEditor, Picker, Section, Status } from './ui'
 
 const WORK_TYPES: WorkType[] = ['book', 'edited_book', 'book_chapter', 'journal_article', 'journal', 'dictionary', 'textbook', 'dissertation', 'cd_rom']
 const LANGUAGES = ['English', 'French', 'German', 'Russian', 'Japanese']
@@ -91,7 +91,7 @@ function NewPersonForm({ initial, onCreated, onCancel }: { initial: string; onCr
     try {
       onCreated(await createPerson({ familyName, givenName, nameOrder }))
     } catch (e) {
-      setError(s.common.error(errorMessage(e)))
+      setError(s.problem(e))
     }
   }
 
@@ -261,7 +261,7 @@ function ChipsEditor({
             const created = await onCreate(name)
             onChange([...value, created.id])
           } catch (e) {
-            setError(s.common.error(errorMessage(e)))
+            setError(s.problem(e))
           }
         }}
       />
@@ -331,7 +331,7 @@ function FilesEditor({ workId }: { workId: string }) {
       setStatus({ message: message ?? s.common.saved })
       setReload((n) => n + 1)
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -346,7 +346,7 @@ function FilesEditor({ workId }: { workId: string }) {
 
   return (
     <div>
-      {files.status === 'error' && <ErrorState onRetry={files.retry} />}
+      {files.status === 'error' && <ErrorState problem={files.problem} onRetry={files.retry} />}
       {files.status === 'ready' && files.data.length > 0 && (
         <ul className="mb-3 max-w-2xl">
           {files.data.map((f) => (
@@ -451,7 +451,7 @@ function Editor({ initial, lists: initialLists }: { initial: WorkDraft; lists: E
       }
       setStatus({ message: s.common.saved })
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     } finally {
       setSaving(false)
     }
@@ -464,7 +464,7 @@ function Editor({ initial, lists: initialLists }: { initial: WorkDraft; lists: E
       setSaved(JSON.stringify(draft))
       setTimeout(() => navigate('/admin', { replace: true }), 0)
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -628,7 +628,7 @@ export function WorkEditPage() {
   }, [id])
 
   if (data.status === 'loading') return <PageLoading />
-  if (data.status === 'error') return <ErrorState onRetry={data.retry} />
+  if (data.status === 'error') return <ErrorState problem={data.problem} onRetry={data.retry} />
   if (!data.data.draft) return <NotFound message={t.notFound.work(id)} />
   return <Editor key={data.data.draft.publicId ?? 'new'} initial={data.data.draft} lists={data.data.lists} />
 }

@@ -207,8 +207,3 @@ export function Status({ message, error }: { message?: string; error?: string })
   )
 }
 
-/** Supabase errors carry the database's own message ("Only admins can do this."). */
-export function errorMessage(error: unknown): string {
-  if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message)
-  return String(error)
-}

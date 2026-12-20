@@ -250,7 +250,7 @@ export function SearchPage() {
           </div>
 
           {results.status === 'loading' && <LoadingRows />}
-          {results.status === 'error' && <ErrorState message={t.search.error} onRetry={results.retry} />}
+          {results.status === 'error' && <ErrorState problem={results.problem} message={t.search.error} onRetry={results.retry} />}
           {results.status === 'ready' && total === 0 && (
             <div className="max-w-measure py-6">
               <p className="font-serif text-body">{query.q ? t.search.empty(query.q) : t.search.emptyFiltered}</p>

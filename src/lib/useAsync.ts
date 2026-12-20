@@ -1,8 +1,9 @@
 import { useEffect, useState, type DependencyList } from 'react'
+import { loadProblemOf } from './errors'
 
 export type AsyncState<T> =
   | { status: 'loading' }
-  | { status: 'error'; retry: () => void }
+  | { status: 'error'; problem: 'offline' | 'server' | 'unknown'; retry: () => void }
   | { status: 'ready'; data: T }
 
 /**
@@ -22,7 +23,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList, delayM
         (data) => current && setState({ status: 'ready', data }),
         (error: unknown) => {
           console.error(error)
-          if (current) setState({ status: 'error', retry: () => setAttempt((n) => n + 1) })
+          if (current) setState({ status: 'error', problem: loadProblemOf(error), retry: () => setAttempt((n) => n + 1) })
         },
       )
     }, delayMs)
@@ -32,6 +33,15 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList, delayM
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what load() depends on
   }, [...deps, attempt])
+
+  // A load that failed while offline is tried again as soon as the connection is back.
+  const failed = state.status === 'error'
+  useEffect(() => {
+    if (!failed) return
+    const retry = () => setAttempt((n) => n + 1)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [failed])
 
   return state
 }

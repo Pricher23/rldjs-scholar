@@ -5,7 +5,7 @@ import { SITE_NAME } from '../config'
 import { useAsync, useDocumentTitle } from '../lib/useAsync'
 import { ANSWERABLE, answerQuestion, closeQuestion, listQuestions, type Question } from './adminApi'
 import { useAdminStrings } from './strings'
-import { buttonClass, errorMessage, inputBase, Status } from './ui'
+import { buttonClass, inputBase, Status } from './ui'
 
 type Kind = 'all' | 'year' | 'isbn' | 'people' | 'other'
 
@@ -32,7 +32,7 @@ function QuestionCard({ q, onDone }: { q: Question; onDone: () => void }) {
       await action()
       onDone()
     } catch (e) {
-      setError(s.common.error(errorMessage(e)))
+      setError(s.problem(e))
       setWorking(false)
     }
   }
@@ -73,7 +73,7 @@ function QuestionCard({ q, onDone }: { q: Question; onDone: () => void }) {
 
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         {answerable && (
-          <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+          <form onSubmit={submit} noValidate className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor={`answer-${q.id}`}>
               {s.questions.answer}: {label}
             </label>
@@ -118,7 +118,7 @@ export function QuestionsPage() {
   const questions = useAsync(listQuestions, [])
 
   if (questions.status === 'loading') return <PageLoading />
-  if (questions.status === 'error') return <ErrorState onRetry={questions.retry} />
+  if (questions.status === 'error') return <ErrorState problem={questions.problem} onRetry={questions.retry} />
 
   // Answered ones leave the list at once; the count comes from the database on the next load.
   const open = questions.data.open.filter((q) => !done.includes(q.id))

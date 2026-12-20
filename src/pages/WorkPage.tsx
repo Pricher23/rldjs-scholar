@@ -136,7 +136,7 @@ export function WorkPage() {
   const work = useAsync(() => getWork(id), [id])
 
   if (work.status === 'loading') return <PageLoading />
-  if (work.status === 'error') return <ErrorState onRetry={work.retry} />
+  if (work.status === 'error') return <ErrorState problem={work.problem} onRetry={work.retry} />
   if (!work.data) return <NotFound message={t.notFound.work(id)} />
   return <WorkView key={work.data.id} work={work.data} />
 }

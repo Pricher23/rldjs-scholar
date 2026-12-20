@@ -48,6 +48,14 @@ export function HomePage() {
           </p>
           <p>{t.home.intro[1]}</p>
           <p className="min-h-[1.45em] font-sans text-ui text-ink-2 tabular-nums">
+            {facets.status === 'error' && (
+              <>
+                {facets.problem === 'offline' ? t.states.offline : t.states.homeCounts}{' '}
+                <button type="button" onClick={facets.retry} className="underline">
+                  {t.states.retry}
+                </button>
+              </>
+            )}
             {stats && total !== undefined && (
               <>
                 {t.home.records(total)}

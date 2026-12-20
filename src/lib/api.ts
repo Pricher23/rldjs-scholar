@@ -87,9 +87,14 @@ function toWork(r: WorkRow): Work {
   }
 }
 
+/** The database's error with the response's status added (503 = the database is down), for lib/errors.ts. */
+export function withStatus(error: object, status?: number) {
+  return status && !('status' in error) ? Object.assign(error, { status }) : error
+}
+
 /** Raises database errors, so pages can show their error state and a retry button. */
-function must<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message)
+function must<T>(result: { data: T | null; error: { message: string } | null; status?: number }): T {
+  if (result.error) throw withStatus(result.error, result.status)
   return result.data as T
 }
 
@@ -259,6 +264,6 @@ export async function getFileLinks(work: Work): Promise<Map<string, string>> {
   const { data, error } = await supabase.storage
     .from('work-files')
     .createSignedUrls(work.files.map((f) => f.storagePath), 60 * 60)
-  if (error) throw new Error(error.message)
+  if (error) throw error
   return new Map(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])))
 }

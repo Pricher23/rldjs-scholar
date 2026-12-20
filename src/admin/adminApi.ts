@@ -2,16 +2,24 @@
 // call; the functions save_work, answer_question, close_question and merge_people are in
 // supabase/migrations/20261220130000_admin_functions.sql.
 
-import { clearSettingsCache, getWork, type SettingKey } from '../lib/api'
+import { clearSettingsCache, getWork, withStatus, type SettingKey } from '../lib/api'
 import type { Json } from '../lib/database.types'
+import { Problem } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import type { NameLang, NameOrder, OtherName, Role, Work, WorkFile, WorkType } from '../lib/types'
 
 /** The data of a successful response (for maybeSingle that may be null); a failed one throws. */
 type Ok<R> = R extends { error: null; data: infer D } ? D : never
-function must<R extends { data: unknown; error: { message: string } | null }>(result: R): Ok<R> {
-  if (result.error) throw new Error(result.error.message)
+function must<R extends { data: unknown; error: { message: string } | null; status?: number }>(result: R): Ok<R> {
+  // The error itself is thrown, with the response's status: lib/errors.ts reads both.
+  if (result.error) throw withStatus(result.error, result.status)
   return result.data as Ok<R>
+}
+
+/** For a change that must touch a row: none means the row is gone, or the access rules refused it. */
+function mustChange<R extends { data: unknown[] | null; error: { message: string } | null }>(result: R) {
+  const rows = must(result) as unknown[] | null
+  if (!rows?.length) throw new Problem('notSaved')
 }
 
 // ── Lists for the pickers ────────────────────────────────────────────────────
@@ -150,7 +158,7 @@ export async function saveWork(d: WorkDraft): Promise<string> {
 }
 
 export async function deleteWork(work: { id: string; files: WorkFile[] }) {
-  must(await supabase.from('works').delete().eq('id', work.id).select('id'))
+  mustChange(await supabase.from('works').delete().eq('id', work.id).select('id'))
   // The file records went with the work; the stored files themselves are removed after.
   if (work.files.length) await supabase.storage.from('work-files').remove(work.files.map((f) => f.storagePath))
 }
@@ -164,7 +172,7 @@ export async function uploadFile(workId: string, file: File): Promise<void> {
   const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin'
   const path = `${workId}/${crypto.randomUUID()}.${extension}`
   const stored = await supabase.storage.from('work-files').upload(path, file, { contentType: file.type, upsert: false })
-  if (stored.error) throw new Error(stored.error.message)
+  if (stored.error) throw stored.error
   const row = await supabase.from('work_files').insert({
     work_id: workId,
     storage_path: path,
@@ -175,16 +183,16 @@ export async function uploadFile(workId: string, file: File): Promise<void> {
   })
   if (row.error) {
     await supabase.storage.from('work-files').remove([path])
-    throw new Error(row.error.message)
+    throw row.error
   }
 }
 
 export async function updateFile(id: string, patch: { visibility?: 'public' | 'admin'; rights_note?: string | null }) {
-  must(await supabase.from('work_files').update(patch).eq('id', id).select('id'))
+  mustChange(await supabase.from('work_files').update(patch).eq('id', id).select('id'))
 }
 
 export async function deleteFile(file: WorkFile) {
-  must(await supabase.from('work_files').delete().eq('id', file.id).select('id'))
+  mustChange(await supabase.from('work_files').delete().eq('id', file.id).select('id'))
   await supabase.storage.from('work-files').remove([file.storagePath])
 }
 
@@ -258,7 +266,7 @@ export async function closeQuestion(id: string, outcome: 'edited' | 'rejected') 
 
 export async function countOpenQuestions(): Promise<number> {
   const r = await supabase.from('review_items').select('id', { count: 'exact', head: true }).eq('status', 'open')
-  if (r.error) throw new Error(r.error.message)
+  if (r.error) throw withStatus(r.error, r.status)
   return r.count ?? 0
 }
 
@@ -270,7 +278,7 @@ export async function loadOverview() {
     countOpenQuestions(),
     supabase.from('works').select('public_id, title, updated_at').order('updated_at', { ascending: false }).limit(8),
   ])
-  if (works.error) throw new Error(works.error.message)
+  if (works.error) throw withStatus(works.error, works.status)
   return { works: works.count ?? 0, questions, recent: must(recent) }
 }
 
@@ -314,7 +322,7 @@ export async function loadPersonDraft(id: string): Promise<PersonDraft | null> {
 const yearOrNull = (v: string) => (v.trim() ? Number(v) : null)
 
 export async function savePerson(p: PersonDraft) {
-  must(
+  mustChange(
     await supabase
       .from('people')
       .update({
@@ -345,7 +353,7 @@ export async function mergePeople(keep: string, remove: string) {
 }
 
 export async function deletePerson(id: string) {
-  must(await supabase.from('people').delete().eq('id', id).select('id'))
+  mustChange(await supabase.from('people').delete().eq('id', id).select('id'))
 }
 
 // ── Subjects ─────────────────────────────────────────────────────────────────
@@ -363,7 +371,7 @@ export async function loadSubjects(): Promise<SubjectDraft[]> {
 }
 
 export async function saveSubject(s: SubjectDraft) {
-  must(await supabase.from('subjects').update({ name: s.name.trim() }).eq('id', s.id).select('id'))
+  mustChange(await supabase.from('subjects').update({ name: s.name.trim() }).eq('id', s.id).select('id'))
   await replaceOtherNames('subject_id', s.id, s.otherNames)
 }
 
@@ -377,5 +385,5 @@ export async function saveSettings(values: Record<SettingKey, { en: string; ro: 
 
 export async function changePassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password })
-  if (error) throw new Error(error.message)
+  if (error) throw error
 }

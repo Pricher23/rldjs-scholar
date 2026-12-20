@@ -37,6 +37,8 @@ npm run build      # type-check and build into dist/
 | `src/pages/` | One file per page. |
 | `src/components/` | Shared interface pieces: entries, filters, the citation dialog. |
 | `src/lib/api.ts` | Every read the public pages make from the database. |
+| `src/lib/errors.ts` | Turns any error into one of a few known problems; their wording (English and Romanian) is in `i18n.tsx` under `problems`. Technical details go to the browser console only. |
+| `src/components/CrashPage.tsx` | The screens shown when a page fails, or when the site was updated while a page was open. |
 | `src/admin/` | The admin area. `adminApi.ts` holds every change it makes; `strings.ts` its interface text. |
 | `src/lib/database.types.ts` | Generated from the database by `npm run db:types`; run it after changing a migration. |
 | `supabase/migrations/` | The database: tables, access rules, search, file storage. |

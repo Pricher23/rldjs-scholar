@@ -74,7 +74,7 @@ export function PersonPage() {
   const person = useAsync(() => getPerson(id), [id])
 
   if (person.status === 'loading') return <PageLoading />
-  if (person.status === 'error') return <ErrorState onRetry={person.retry} />
+  if (person.status === 'error') return <ErrorState problem={person.problem} onRetry={person.retry} />
   if (!person.data) return <NotFound message={t.notFound.person} />
   return <PersonView key={person.data.person.id} person={person.data.person} works={person.data.works} />
 }

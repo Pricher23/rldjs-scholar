@@ -8,7 +8,7 @@ import { useAsync, useDocumentTitle } from '../lib/useAsync'
 import { NotFound } from '../pages/NotFoundPage'
 import { deletePerson, loadEditorLists, loadPersonDraft, mergePeople, savePerson, type PersonDraft } from './adminApi'
 import { useAdminStrings } from './strings'
-import { buttonClass, errorMessage, Field, inputClass, OtherNamesEditor, Picker, Section, Status } from './ui'
+import { buttonClass, Field, inputClass, OtherNamesEditor, Picker, Section, Status } from './ui'
 import { personLabel } from './WorkEditPage'
 
 function PersonEditor({ initial, others }: { initial: PersonDraft; others: { id: string; label: string; detail?: string }[] }) {
@@ -29,7 +29,7 @@ function PersonEditor({ initial, others }: { initial: PersonDraft; others: { id:
       await savePerson(p)
       setStatus({ message: s.common.saved })
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -41,7 +41,7 @@ function PersonEditor({ initial, others }: { initial: PersonDraft; others: { id:
       setStatus({ message: s.person.merged })
       navigate(0)
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -51,7 +51,7 @@ function PersonEditor({ initial, others }: { initial: PersonDraft; others: { id:
       await deletePerson(p.id)
       navigate('/admin', { replace: true })
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -117,7 +117,7 @@ export function PersonEditPage() {
   }, [id])
 
   if (data.status === 'loading') return <PageLoading />
-  if (data.status === 'error') return <ErrorState onRetry={data.retry} />
+  if (data.status === 'error') return <ErrorState problem={data.problem} onRetry={data.retry} />
   if (!data.data.person) return <NotFound message={t.notFound.person} />
   const others = data.data.lists.people
     .filter((x) => x.id !== id)

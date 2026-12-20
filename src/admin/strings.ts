@@ -1,4 +1,5 @@
 // Interface text of the admin area, in English and Romanian. The public site's text is in src/lib/i18n.tsx.
+import { problemOf } from '../lib/errors'
 import { useI18n } from '../lib/i18n'
 import type { NameLang } from '../lib/types'
 
@@ -22,6 +23,13 @@ const en = {
     working: 'Signing in…',
     failed: 'Wrong email or password.',
     notAdmin: 'This account is signed in, but it is not an admin. Ask the site’s maintainer to add the admin role to it.',
+    roleCheckFailed: 'Your account could not be checked, because the database did not answer. Try again in a moment.',
+    emailMissing: 'Enter your email address.',
+    emailInvalid: 'This does not look like an email address. Check it for typos.',
+    passwordMissing: 'Enter your password.',
+    expiredTitle: 'Please sign in again',
+    expiredText: 'Your sign-in has expired. Your changes are still on the page: sign in again, then save.',
+    leave: 'Leave without signing in',
   },
   home: {
     works: (n: number) => `${n} works in the bibliography`,
@@ -36,6 +44,7 @@ const en = {
     saving: 'Saving…',
     saved: 'Saved.',
     cancel: 'Cancel',
+    retry: 'Try again',
     remove: 'Remove',
     add: 'Add',
     edit: 'Edit',
@@ -43,7 +52,7 @@ const en = {
     moveUp: 'Move up',
     moveDown: 'Move down',
     view: 'View on the site',
-    error: (message: string) => `Not saved: ${message}`,
+    error: (message: string) => `That did not go through. ${message}`,
     unsaved: 'You have unsaved changes. Leave this page anyway?',
     loadError: 'This page could not be loaded. Check your connection and try again.',
     search: 'Search…',
@@ -188,6 +197,7 @@ const en = {
     howToGetHint: 'Shown on every work page. Leave empty to hide the box.',
     contact: 'Contact email',
     contactHint: 'Shown on the About page. Leave empty to hide it.',
+    contactInvalid: 'The contact email does not look like an email address. Check it for typos.',
     english: 'English',
     romanian: 'Romanian',
     password: 'Your password',
@@ -221,6 +231,13 @@ const ro: AdminStrings = {
     working: 'Se verifică…',
     failed: 'Email sau parolă greșită.',
     notAdmin: 'Contul este conectat, dar nu este de administrator. Cereți celui care întreține site-ul să îi adauge rolul de administrator.',
+    roleCheckFailed: 'Contul nu a putut fi verificat, deoarece baza de date nu a răspuns. Încercați din nou peste câteva momente.',
+    emailMissing: 'Introduceți adresa de email.',
+    emailInvalid: 'Aceasta nu pare a fi o adresă de email. Verificați dacă e scrisă corect.',
+    passwordMissing: 'Introduceți parola.',
+    expiredTitle: 'Autentificați-vă din nou',
+    expiredText: 'Sesiunea a expirat. Modificările sunt încă pe pagină: autentificați-vă din nou, apoi salvați.',
+    leave: 'Ieșiți fără autentificare',
   },
   home: {
     works: (n) => `${n} lucrări în bibliografie`,
@@ -235,6 +252,7 @@ const ro: AdminStrings = {
     saving: 'Se salvează…',
     saved: 'Salvat.',
     cancel: 'Renunță',
+    retry: 'Încercați din nou',
     remove: 'Elimină',
     add: 'Adaugă',
     edit: 'Modifică',
@@ -242,7 +260,7 @@ const ro: AdminStrings = {
     moveUp: 'Mută mai sus',
     moveDown: 'Mută mai jos',
     view: 'Vezi pe site',
-    error: (message) => `Nu s-a salvat: ${message}`,
+    error: (message) => `Operațiunea nu a reușit. ${message}`,
     unsaved: 'Aveți modificări nesalvate. Părăsiți totuși pagina?',
     loadError: 'Pagina nu a putut fi încărcată. Verificați conexiunea și încercați din nou.',
     search: 'Caută…',
@@ -387,6 +405,7 @@ const ro: AdminStrings = {
     howToGetHint: 'Apare pe fiecare pagină de lucrare. Lăsați gol pentru a ascunde caseta.',
     contact: 'Email de contact',
     contactHint: 'Apare pe pagina Despre. Lăsați gol pentru a-l ascunde.',
+    contactInvalid: 'Emailul de contact nu pare a fi o adresă validă. Verificați dacă e scris corect.',
     english: 'Engleză',
     romanian: 'Română',
     password: 'Parola dumneavoastră',
@@ -398,7 +417,15 @@ const ro: AdminStrings = {
   },
 }
 
-export function useAdminStrings(): AdminStrings {
-  const { lang } = useI18n()
-  return lang === 'ro' ? ro : en
+export function useAdminStrings(): AdminStrings & { problem: (error: unknown) => string } {
+  const { lang, t } = useI18n()
+  const strings = lang === 'ro' ? ro : en
+  return {
+    ...strings,
+    /** "Not saved: " and a plain sentence for what went wrong. The technical message goes to the console. */
+    problem: (error: unknown) => {
+      console.error(error)
+      return strings.common.error(t.problems[problemOf(error)])
+    },
+  }
 }

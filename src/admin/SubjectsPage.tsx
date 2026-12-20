@@ -6,7 +6,7 @@ import { subjectHref } from '../lib/routes'
 import { useAsync, useDocumentTitle } from '../lib/useAsync'
 import { loadSubjects, saveSubject, type SubjectDraft } from './adminApi'
 import { useAdminStrings } from './strings'
-import { buttonClass, errorMessage, inputClass, OtherNamesEditor, Status } from './ui'
+import { buttonClass, inputClass, OtherNamesEditor, Status } from './ui'
 
 function SubjectRow({ initial }: { initial: SubjectDraft }) {
   const s = useAdminStrings()
@@ -23,7 +23,7 @@ function SubjectRow({ initial }: { initial: SubjectDraft }) {
       setSaved(JSON.stringify(subject))
       setStatus({ message: s.common.saved })
     } catch (e) {
-      setStatus({ error: s.common.error(errorMessage(e)) })
+      setStatus({ error: s.problem(e) })
     }
   }
 
@@ -63,7 +63,7 @@ export function SubjectsPage() {
   useDocumentTitle(s.subjects.title, SITE_NAME)
   const subjects = useAsync(loadSubjects, [])
   if (subjects.status === 'loading') return <PageLoading />
-  if (subjects.status === 'error') return <ErrorState onRetry={subjects.retry} />
+  if (subjects.status === 'error') return <ErrorState problem={subjects.problem} onRetry={subjects.retry} />
   return (
     <div className="max-w-3xl">
       <h1 className="font-serif text-title font-semibold">{s.subjects.title}</h1>
