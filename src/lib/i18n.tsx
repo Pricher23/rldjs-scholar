@@ -55,6 +55,7 @@ const en = {
     editor: 'Editor',
     container_editor: 'Editor of the volume',
     series_editor: 'Series editor',
+    subject: 'Works about',
   } satisfies Record<Role, string>,
   entry: {
     translatedBy: 'Translated by',
@@ -166,6 +167,7 @@ const ro: Strings = {
     editor: 'Coordonator',
     container_editor: 'Coordonatorul volumului',
     series_editor: 'Coordonatorul colecției',
+    subject: 'Lucrări despre',
   },
   entry: {
     translatedBy: 'Traducere de',

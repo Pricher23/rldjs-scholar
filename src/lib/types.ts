@@ -9,7 +9,7 @@ export type WorkType =
   | 'dissertation'
   | 'cd_rom'
 
-export type Role = 'author' | 'translator' | 'editor' | 'container_editor' | 'series_editor'
+export type Role = 'author' | 'translator' | 'editor' | 'container_editor' | 'series_editor' | 'subject'
 
 export type NameOrder = 'family_first' | 'given_first'
 

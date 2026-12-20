@@ -7,7 +7,7 @@ A search site for the **Romanian Language Database of Japanese Studies**: a bibl
 
 ## Status
 
-Design specimen stage. The app currently shows one page with every part of the design (homepage, search results, work page, person page, citation dialog, colors and type) filled with real records, for review on phone and desktop. The database, admin area and data import come next.
+Design specimen stage. The app currently shows one page with every part of the design (homepage, search results, work page, person page, citation dialog, colors and type) filled with real records, for review on phone and desktop. The spreadsheet cleaning script is done. The database, admin area and data import come next.
 
 ## Running it locally
 
@@ -30,4 +30,17 @@ npm run build      # type-check and build into dist/
 | `src/lib/csl/` | Citation style files from the [CSL project](https://citationstyles.org/) (CC BY-SA 3.0). |
 | `src/components/` | Shared interface pieces. |
 | `src/specimen/` | The design specimen and its sample records. |
-| `data/` | The source spreadsheet goes here. It is **not** in git: it holds private working notes, and this repository is public. Ask the project's owner for a copy. |
+| `data/clean.py` | Turns the spreadsheet into clean CSV files and review items (see below). |
+| `data/diacritics.json` | Restored Romanian spelling for text the spreadsheet writes without diacritics. |
+| `data/RLDJS.xls`, `data/out/` | The spreadsheet and the cleaned files. **Not in git**: they hold the compiler's private notes, and this repository is public. Ask the project's owner for a copy. |
+
+## Cleaning the spreadsheet
+
+Needs Python 3.11 or later.
+
+```sh
+pip install -r data/requirements.txt
+python data/clean.py          # reads data/RLDJS.xls, writes data/out/
+```
+
+It can be run any number of times; the same spreadsheet always gives the same output. Certain fixes are applied directly. Anything that needs a person to decide (restored diacritics, merging two spellings of a name, a link or a contents list that would become public) becomes a row in `data/out/review_items.csv`, which the teacher works through in the admin area. The rules are in [SPEC.md](SPEC.md), section 5.

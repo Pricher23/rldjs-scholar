@@ -75,15 +75,15 @@ Anything without other names still works; they can be added at any time.
   - Core fields: `type`, `title`, `year`, `year_note`, `edition`, `volumes`.
   - Publication fields: `place`, `publisher`, `series`, `series_number`, `pages`.
   - Chapter and article fields: `container_title`, `issue`, `page_range`.
-  - Identifiers and extras: `isbn`, `issn`, `translated_from`, `url`, `notes` (public), `needs_review`.
+  - Identifiers and extras: `isbn`, `issn`, `translated_from`, `url`, `notes` (public), `contents` (public and searchable: the stories or poems a volume holds), `needs_review`.
   - `type` is one of: `book`, `edited_book`, `book_chapter`, `journal_article`, `journal`, `dictionary`, `textbook`, `dissertation`, `cd_rom`. A translated article is a `journal_article` with a translator.
 - **`works_internal`**: `work_id`, `comments`. Admin only. Holds the compiler's working remarks ("Unclear as to whether the translation is from English…").
 - **`work_files`**: `id`, `work_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes`, `visibility`, `rights_note`, `created_at`.
 - **`original_works`**: `id`, `title` (romanized, as the bibliography writes it: *Meijin*).
 - **`work_originals`**: `work_id`, `original_work_id`, `position`. A volume can hold several originals ("Yukiguni. Koto").
-- **`other_names`**: `id`, one of `original_work_id`, `person_id` or `subject_id`, `name`, `lang` (`en` | `ja` | `ro`). The other titles and names from section 2.1. Searched, and shown on the original work's line.
+- **`other_names`**: `id`, one of `work_id`, `original_work_id`, `person_id` or `subject_id`, `name`, `lang` (`en` | `ja` | `ro`). The other titles and names from section 2.1. Searched, and shown next to what they name. A `work_id` name is for works with no Japanese original, such as a Romanian study whose English title the compiler noted.
 - **`people`**: `id`, `family_name`, `given_name`, `name_order` (`family_first` for Japanese names, `given_first` otherwise), `birth_year`, `death_year`, `dates_note` (for uncertain dates like `966?`).
-- **`work_people`**: `work_id`, `person_id`, `role` (`author` | `translator` | `editor` | `container_editor` | `series_editor`), `position`.
+- **`work_people`**: `work_id`, `person_id`, `role` (`author` | `translator` | `editor` | `container_editor` | `series_editor` | `subject`), `position`. `subject` means the work is about that person (Catanoy's *Kōbō Abe*), so person pages can list "Works about".
 - **`institutions`** and **`work_institutions`** (`work_id`, `institution_id`, `role`): institutional editors.
 - **`subjects`** and **`work_subjects`**.
 - **`review_items`**: `id`, `work_id` or `person_id`, `kind` (`diacritics` | `unknown_value` | `name_merge` | `translated_from` | `name_order` | `other`), `field`, `current_value`, `suggested_value`, `explanation`, `status` (`open` | `accepted` | `edited` | `rejected`), `resolved_at`. Admin only.
@@ -109,14 +109,20 @@ Rules:
 3. **Names**: `Murakami, Haruki (1949-` becomes family *Murakami*, given *Haruki*, birth year 1949. Uncertain dates (`966?-1025?`) go to `dates_note`. Cells holding several people are split on `/`. Names written given-name first (for example "Roger Lecureux" in the chapter editor column) are flipped and flagged.
 4. **Name order**: guessed per person (Japanese names family-first). Uncertain guesses are flagged.
 5. **Name variants** are merged into one person ("Abe, Kōbō" and "Abe Kōbō"). Uncertain matches become review items.
-6. **Keywords 1–4**: people that repeat the author or translator are dropped; the rest become subjects.
+6. **Keywords 1–4**:
+   - A person already on the record is dropped, but adds any dates the role columns lack ("Sion, Andreea (1975-").
+   - A spelling variant of someone on the record ("Aida" for "Aiba", "Fruntelata" for "Funtelata") is treated as that person and flagged.
+   - Any other person is linked with the role `subject`: the work is about them.
+   - The rest become subjects, a few renamed to sentence case ("Literary Criticism" → "Literary criticism", "No" → "Nō").
 7. **Comments**:
    - "Translation from …" moves to `translated_from`. Uncertain ones ("English?", "??") are flagged.
-   - URLs ("Full text online at: …") move to `url`.
-   - Everything else stays in `works_internal.comments`.
+   - URLs ("Full text online at: …") are suggested for `url`. Not applied automatically, because the link becomes public and the copy must be legal.
+   - Contents lists ("Contains: …") are suggested for the public `contents` field.
+   - A comment that is only an English title (`"Traditional Japanese Civilization"`) is suggested as an English other name of the work.
+   - The whole comment always stays in `works_internal.comments` as well.
 8. **Notes** stay as public `notes`.
-9. **Original titles** become `original_works`, one per author and title, so every edition of *Yukiguni* links to the same one. A cell naming several originals ("Tanin no kao. Moetsukita chizu") is split, and the split is flagged for review. `???` means no original is linked.
-10. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). The script proposes restored text ("Chip strain" → "Chip străin") for titles, publishers and series, each as a review item. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
+9. **Original titles** become `original_works`, one per author and title, so every edition of *Yukiguni* links to the same one. For Japanese authors, a cell naming several originals ("Tanin no kao. Moetsukita chizu") is split, and a trailing "?" (the compiler's doubt) is removed; both are flagged. Titles by Western authors are left whole, since "Le réveil du samouraï. Culture et stratégie…" is one title with a subtitle. `???` means no original is linked.
+10. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). Restored forms are listed by hand in `data/diacritics.json` ("Chip strain" → "Chip străin"), for titles, publishers, series, journals, institutions and people's names; the script turns each into a review item. Obvious typos found on the way are fixed in the same suggestion ("Adeverul" → "Adevărul"). Books printed before 1993 may spell â as î ("cuvîntul"); the suggestions use today's spelling unless the spreadsheet shows the old one, so the teacher should check older titles against the books. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
 11. **Text cleanup**: whitespace is trimmed, publication types are normalized, subject names are put in sentence case ("Literary Criticism" → "Literary criticism"), issue numbers are standardized, and ISBNs/ISSNs are validated.
 12. **The stray row 200** (it holds only the database's name) is removed.
 
@@ -175,6 +181,7 @@ The teacher works through every flagged entry in the admin area, not in a spread
 2. Which works can be public files? The teacher decides this per file.
 3. Create the new Supabase and Vercel projects (before the first import).
 4. Will there be borrowing, reader accounts or subscriptions? Not decided by the teacher yet (section 9).
+5. Works with a translator and no note on the source language (most of them): should they be marked as translated from Japanese, or left blank as "not recorded"? Today the script leaves them blank.
 
 ## 9. Room to grow: accounts, borrowing, subscriptions
 

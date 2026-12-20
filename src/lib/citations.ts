@@ -19,6 +19,7 @@ const CSL_ROLE: Record<Role, string> = {
   editor: 'editor',
   container_editor: 'editor',
   series_editor: 'collection-editor',
+  subject: '',
 }
 
 function cslName(p: Person) {
@@ -36,6 +37,7 @@ export function toCsl(work: Work): Record<string, unknown> {
 
   for (const { person, role } of work.people) {
     const key = CSL_ROLE[role]
+    if (!key) continue
     const list = (item[key] as unknown[] | undefined) ?? []
     list.push(cslName(person))
     item[key] = list
