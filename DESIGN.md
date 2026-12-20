@@ -78,7 +78,7 @@ Both are self-hosted with `@fontsource`. This also avoids sending visitors' IP a
    - En dashes in page ranges (26–29).
    - Tabular numbers for years.
    - No double spaces.
-- **Japanese names**: displayed the way the data says (family name first for Japanese authors), consistently. Small caps for family names is an option to try in the specimen.
+- **Japanese names**: displayed the way the data says (family name first for Japanese authors), consistently. Family names are not set in small caps (tried in the specimen, decided against).
 - **Stable IDs**: every work gets a permanent ID and URL (`/works/RLDJS-0042`) that people can cite.
 - **About page**:
    - Who compiled the database and where.

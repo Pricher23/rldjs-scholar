@@ -34,11 +34,30 @@ export interface WorkFile {
   sizeBytes: number
 }
 
+/** Language of an alternative name: English, Japanese script, Romanian. */
+export type NameLang = 'en' | 'ja' | 'ro'
+
+export interface OtherName {
+  name: string
+  lang: NameLang
+}
+
+/**
+ * The Japanese original a Romanian work translates. Every Romanian edition links to it,
+ * so a title added here once (an English title, the Japanese script) is found from all of them.
+ */
+export interface OriginalWork {
+  id: string
+  /** Romanized title, as the bibliography writes it: "Meijin". */
+  title: string
+  otherTitles: OtherName[]
+}
+
 export interface Work {
   publicId: string
   type: WorkType
   title: string
-  originalTitle?: string
+  originals: OriginalWork[]
   year?: number
   yearNote?: string
   edition?: string

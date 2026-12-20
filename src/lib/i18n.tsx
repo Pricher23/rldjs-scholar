@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Role, WorkType } from './types'
+import type { NameLang, Role, WorkType } from './types'
 
 export type Lang = 'en' | 'ro'
 
@@ -21,7 +21,9 @@ const en = {
     previous: 'Previous',
     next: 'Next',
     page: (n: number) => `Page ${n}`,
+    matched: (lang: string, title: string) => `Found by its ${lang} title “${title}”`,
   },
+  nameLang: { en: 'English', ja: 'Japanese', ro: 'Romanian' } satisfies Record<NameLang, string>,
   filters: {
     title: 'Filters',
     show: 'Filters',
@@ -67,7 +69,9 @@ const en = {
     closeQuote: '”',
   },
   work: {
-    originalTitle: 'Original title',
+    originalWork: 'Original work',
+    originalWorks: 'Original works',
+    otherEditions: 'Other Romanian editions of the same original',
     type: 'Type',
     year: 'Year',
     place: 'Place',
@@ -128,7 +132,9 @@ const ro: Strings = {
     previous: 'Înapoi',
     next: 'Înainte',
     page: (n) => `Pagina ${n}`,
+    matched: (lang, title) => `Găsit după titlul în ${lang} „${title}”`,
   },
+  nameLang: { en: 'engleză', ja: 'japoneză', ro: 'română' },
   filters: {
     title: 'Filtre',
     show: 'Filtre',
@@ -174,7 +180,9 @@ const ro: Strings = {
     closeQuote: '”',
   },
   work: {
-    originalTitle: 'Titlul original',
+    originalWork: 'Opera originală',
+    originalWorks: 'Operele originale',
+    otherEditions: 'Alte ediții românești ale aceleiași opere',
     type: 'Tip',
     year: 'An',
     place: 'Locul',

@@ -8,6 +8,42 @@ import { PersonName } from './PersonName'
 
 const ROLE_ORDER: Role[] = ['author', 'translator', 'editor', 'container_editor', 'series_editor']
 
+/**
+ * The Japanese original(s) under the title: romanized title, Japanese script, and any other
+ * titles the teacher has added (for example the English one).
+ */
+export function OriginalWorks({ work }: { work: Work }) {
+  const { t } = useI18n()
+  if (work.originals.length === 0) return null
+  return (
+    <div className="mt-1 space-y-0.5">
+      <p className="text-ink-2">{work.originals.length > 1 ? t.work.originalWorks : t.work.originalWork}</p>
+      {work.originals.map((o) => {
+        const script = o.otherTitles.filter((n) => n.lang === 'ja')
+        const others = o.otherTitles.filter((n) => n.lang !== 'ja')
+        return (
+          <p key={o.id} className="font-serif text-body">
+            <i lang="ja-Latn">{o.title}</i>
+            {script.map((n) => (
+              <span key={n.name} lang="ja">
+                {' '}
+                {n.name}
+              </span>
+            ))}
+            {others.map((n) => (
+              <span key={n.name} className="text-ink-2">
+                {' · '}
+                <span className="font-sans text-ui">{t.nameLang[n.lang]}: </span>
+                <span lang={n.lang}>{n.name}</span>
+              </span>
+            ))}
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[8.5rem_1fr] gap-x-4 border-t border-rule py-1.5 first:border-t-0 max-sm:grid-cols-1">

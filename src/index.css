@@ -46,11 +46,6 @@
   --container-measure: 70ch;
 }
 
-/* Family names in small caps, switched on by a parent with data-family-caps. Kept as an option to try. */
-[data-family-caps] .family-name {
-  font-variant-caps: small-caps;
-}
-
 @layer base {
   html {
     background-color: var(--color-paper);

@@ -6,13 +6,14 @@ import { PersonName } from '../components/PersonName'
 import { ResultItem } from '../components/ResultItem'
 import { SearchBox } from '../components/SearchBox'
 import { SiteHeader } from '../components/SiteHeader'
-import { CitationBox, WorkDataBlock, WorkFiles } from '../components/WorkDetails'
+import { CitationBox, OriginalWorks, WorkDataBlock, WorkFiles } from '../components/WorkDetails'
 import { DATABASE_NAME, SITE_NAME } from '../config'
 import { lifeDates } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import type { Work } from '../lib/types'
 import {
   CIONCA_TRANSLATIONS,
+  meijin,
   LANGUAGE_COUNTS,
   SAMPLE_WORK,
   SAMPLE_WORKS,
@@ -318,6 +319,27 @@ function SearchSample({ state, onCite }: { state: ListState; onCite: (w: Work) =
   )
 }
 
+const OTHER_MEIJIN_EDITIONS = SAMPLE_WORKS.filter((w) => w.originals.includes(meijin))
+
+/** A reader who only knows the English title still finds the Romanian editions. */
+function OtherLanguageSearchSample({ onCite }: { onCite: (w: Work) => void }) {
+  const { t } = useI18n()
+  const [query, setQuery] = useState('the master of go')
+  const english = meijin.otherTitles.find((n) => n.lang === 'en')
+  const found = [SAMPLE_WORK, ...OTHER_MEIJIN_EDITIONS]
+  return (
+    <div>
+      <SearchBox value={query} onChange={setQuery} onSubmit={() => undefined} />
+      <p className="mt-6 border-b border-ink pb-2 tabular-nums text-ink-2">{t.search.results(1, found.length, found.length)}</p>
+      <ol>
+        {found.map((w) => (
+          <ResultItem key={w.publicId} work={w} href={workHref(w)} onCite={onCite} matchedName={english} />
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 function WorkSample({ onCite }: { onCite: (w: Work) => void }) {
   const { t, lang } = useI18n()
   const w = SAMPLE_WORK
@@ -325,12 +347,7 @@ function WorkSample({ onCite }: { onCite: (w: Work) => void }) {
     <article className="max-w-3xl">
       <p className="text-ink-2">{t.workType[w.type]}</p>
       <h1 className="mt-1 max-w-measure font-serif text-title font-semibold">{w.title}</h1>
-      {w.originalTitle && (
-        <p className="mt-1 font-serif text-body">
-          <span className="font-sans text-ui text-ink-2">{t.work.originalTitle}: </span>
-          <i lang="ja-Latn">{w.originalTitle}</i>
-        </p>
-      )}
+      <OriginalWorks work={w} />
 
       <div className="mt-6">
         <WorkDataBlock work={w} personHref={personHref} />
@@ -355,6 +372,19 @@ function WorkSample({ onCite }: { onCite: (w: Work) => void }) {
           {w.subjects.map((s) => (
             <li key={s}>
               <a href="#search">{s}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="work-editions" className="mt-8">
+        <h2 id="work-editions" className="mb-1 text-heading font-semibold">
+          {t.work.otherEditions}
+        </h2>
+        <ul>
+          {OTHER_MEIJIN_EDITIONS.map((other) => (
+            <li key={other.publicId} className="border-b border-rule py-2">
+              <BibEntry work={other} href={workHref(other)} />
             </li>
           ))}
         </ul>
@@ -465,6 +495,7 @@ function TypeSample() {
 const SECTIONS = [
   ['home', 'Homepage'],
   ['search', 'Search results'],
+  ['other-names', 'Other-language titles'],
   ['work', 'Work page'],
   ['person', 'Person page'],
   ['tokens', 'Colors'],
@@ -473,18 +504,17 @@ const SECTIONS = [
 
 export function Specimen() {
   const [citing, setCiting] = useState<Work | null>(null)
-  const [familyCaps, setFamilyCaps] = useState<'off' | 'on'>('off')
   const [listState, setListState] = useState<ListState>('results')
 
   return (
-    <div data-family-caps={familyCaps === 'on' ? '' : undefined} className="min-h-dvh">
+    <div className="min-h-dvh">
       <SiteHeader />
 
       <div className="border-b border-rule">
         <div className="mx-auto max-w-6xl space-y-2 px-4 py-3">
           <p>
-            <strong>Design specimen, draft.</strong> Every part of the site on one page, for review on phone and desktop. Entries are real records from the spreadsheet;
-            diacritics restored by hand.
+            <strong>Design specimen, draft.</strong> A mock-up of every part of the site on one page, for review on phone and desktop. Nothing is connected to a
+            database yet. Entries are real records from the spreadsheet, with diacritics restored by hand.
           </p>
           <nav aria-label="Specimen sections">
             <ul className="flex flex-wrap gap-x-4">
@@ -498,15 +528,6 @@ export function Specimen() {
             </ul>
           </nav>
           <div className="flex flex-wrap gap-x-8 gap-y-2">
-            <Choice
-              label="Family names in small caps:"
-              value={familyCaps}
-              onChange={setFamilyCaps}
-              options={[
-                { value: 'off', label: 'Off' },
-                { value: 'on', label: 'On' },
-              ]}
-            />
             <Choice
               label="Results state:"
               value={listState}
@@ -536,19 +557,28 @@ export function Specimen() {
           <SearchSample state={listState} onCite={setCiting} />
         </SpecimenSection>
 
-        <SpecimenSection id="work" number={3} title="Work page" note="The data block takes its idea from the okuzuke, the colophon page of a Japanese book.">
+        <SpecimenSection
+          id="other-names"
+          number={3}
+          title="Searching by a title in another language"
+          note="The teacher adds other titles once, on the Japanese original (here the English title and the Japanese script of Meijin). Every Romanian edition of it is then found by those titles, and the result says which title matched."
+        >
+          <OtherLanguageSearchSample onCite={setCiting} />
+        </SpecimenSection>
+
+        <SpecimenSection id="work" number={4} title="Work page" note="The data block takes its idea from the okuzuke, the colophon page of a Japanese book.">
           <WorkSample onCite={setCiting} />
         </SpecimenSection>
 
-        <SpecimenSection id="person" number={4} title="Person page" note="Works grouped by role, with the year in its own column.">
+        <SpecimenSection id="person" number={5} title="Person page" note="Works grouped by role, with the year in its own column.">
           <PersonSample />
         </SpecimenSection>
 
-        <SpecimenSection id="tokens" number={5} title="Colors" note="Contrast is measured against paper. Text needs at least 4.5:1. Rule is for hairlines only, never for text or input borders.">
+        <SpecimenSection id="tokens" number={6} title="Colors" note="Contrast is measured against paper. Text needs at least 4.5:1. Rule is for hairlines only, never for text or input borders.">
           <TokenTable />
         </SpecimenSection>
 
-        <SpecimenSection id="type" number={6} title="Type" note="Source Serif 4 for content, Source Sans 3 for the interface, both self-hosted.">
+        <SpecimenSection id="type" number={7} title="Type" note="Source Serif 4 for content, Source Sans 3 for the interface, both self-hosted.">
           <TypeSample />
         </SpecimenSection>
       </main>

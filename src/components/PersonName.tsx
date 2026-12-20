@@ -1,28 +1,8 @@
 import type { Person } from '../lib/types'
 
-/**
- * A person's name with the family name marked up, so the family name can be styled
- * (for example in small caps) without changing the order the data gives.
- */
+/** "Abe Kōbō" for Japanese names, "Stanca Cionca" otherwise; inverted gives "Cionca, Stanca". */
 export function PersonName({ person, inverted = false }: { person: Person; inverted?: boolean }) {
-  const family = <span className="family-name">{person.familyName}</span>
-  if (person.nameOrder === 'family_first') {
-    return (
-      <>
-        {family} {person.givenName}
-      </>
-    )
-  }
-  if (inverted) {
-    return (
-      <>
-        {family}, {person.givenName}
-      </>
-    )
-  }
-  return (
-    <>
-      {person.givenName} {family}
-    </>
-  )
+  if (person.nameOrder === 'family_first') return <>{`${person.familyName} ${person.givenName}`}</>
+  if (inverted) return <>{`${person.familyName}, ${person.givenName}`}</>
+  return <>{`${person.givenName} ${person.familyName}`}</>
 }

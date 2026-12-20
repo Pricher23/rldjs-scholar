@@ -14,25 +14,38 @@ A public search site, in the spirit of Google Scholar, for the **Romanian Langua
 
 ### Phase 1
 
-1. **Search**: one search box over title, original title, people, journal, series, publisher and subjects.
+1. **Search**: one search box over title, original works, people, journal, series, publisher and subjects, **including every other name the teacher has added** (section 2.1).
    - Insensitive to case, diacritics and macrons: `kobo` finds *Kōbō*, `strain` finds *străin*.
    - Tolerates small typos.
 2. **Filters**: publication type, year range, subject, translated-from language, and "has file".
 3. **Sorting**: relevance (default), newest, oldest, title A–Z.
-4. **Results list**: title, people with their roles, journal or publisher, year, type, a **Cite** button, and a **PDF** badge when a file is available.
-5. **Work page**: public fields (including notes such as "Translation and notes by Angela Hondru"), attached files (read in the browser or download), a citation box, a **"How to get a copy"** box (see section 9), and links to the people and subjects involved.
+4. **Results list**: title, people with their roles, journal or publisher, year, type, a **Cite** button, and a **PDF** badge when a file is available. When a work was found by one of its other names, the result says so: "Found by its English title “The Master of Go”".
+5. **Work page**: public fields (including notes such as "Translation and notes by Angela Hondru"), the Japanese original with its other titles, **other Romanian editions of the same original**, attached files (read in the browser or download), a citation box, a **"How to get a copy"** box (see section 9), and links to the people and subjects involved.
 6. **Person and subject pages**: all works for that person (grouped by role) or that subject.
 7. **Get citation**: a modal with tabs, a copy button and file downloads.
    - Styles: APA 7, MLA 9, Chicago 18 (notes-bibliography), Harvard (Cite Them Right).
    - Exports: BibTeX and RIS.
    - Citations are in English for now. Adding a style means adding one CSL file and one line to the style list (see section 6).
 8. **Shareable URLs**: search, filters and page number live in the URL.
-9. **Interface language**: English by default, Romanian one click away. The choice is remembered.
+9. **Interface language**: English by default, Romanian one click away. The choice is remembered. Only the interface words change language (see section 2.1).
 10. **Admin area**: email and password login, with sign-ups disabled.
     - Add, edit and delete works and people; merge duplicate people.
+    - Add other names to original works, people and subjects (section 2.1).
     - Upload and remove files, and set who can see each one.
     - A **review queue** (see section 5.2).
     - **Site settings**: edit the "How to get a copy" text, the contact address and the About page without touching code.
+
+### 2.1 Names in other languages
+
+**Names are shown as they are written.** Titles, people's names and subjects never change with the interface language. Only the interface words ("Search", "Translated by", "Book") switch between English and Romanian.
+
+**Other names make things findable.** The teacher can add other names in English, Japanese script or Romanian, and search covers all of them:
+
+- **Original works**: each Japanese original (*Meijin*) is a record of its own, and every Romanian edition links to it. Adding *The Master of Go* or 名人 once makes every Romanian edition findable by it. The work page lists the other Romanian editions of the same original.
+- **People**: other forms of a name, such as 川端康成 for Kawabata Yasunari.
+- **Subjects**: names in other languages, so `critică literară` finds *Literary criticism*.
+
+Anything without other names still works; they can be added at any time.
 
 ### Later
 
@@ -59,13 +72,16 @@ A public search site, in the spirit of Google Scholar, for the **Romanian Langua
 
 - **`works`**
   - Identity: `id` (UUID, internal), `public_id` (`RLDJS-0001`, permanent, used in URLs and citations, never reused after a delete).
-  - Core fields: `type`, `title`, `original_title`, `year`, `year_note`, `edition`, `volumes`.
+  - Core fields: `type`, `title`, `year`, `year_note`, `edition`, `volumes`.
   - Publication fields: `place`, `publisher`, `series`, `series_number`, `pages`.
   - Chapter and article fields: `container_title`, `issue`, `page_range`.
   - Identifiers and extras: `isbn`, `issn`, `translated_from`, `url`, `notes` (public), `needs_review`.
   - `type` is one of: `book`, `edited_book`, `book_chapter`, `journal_article`, `journal`, `dictionary`, `textbook`, `dissertation`, `cd_rom`. A translated article is a `journal_article` with a translator.
 - **`works_internal`**: `work_id`, `comments`. Admin only. Holds the compiler's working remarks ("Unclear as to whether the translation is from English…").
 - **`work_files`**: `id`, `work_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes`, `visibility`, `rights_note`, `created_at`.
+- **`original_works`**: `id`, `title` (romanized, as the bibliography writes it: *Meijin*).
+- **`work_originals`**: `work_id`, `original_work_id`, `position`. A volume can hold several originals ("Yukiguni. Koto").
+- **`other_names`**: `id`, one of `original_work_id`, `person_id` or `subject_id`, `name`, `lang` (`en` | `ja` | `ro`). The other titles and names from section 2.1. Searched, and shown on the original work's line.
 - **`people`**: `id`, `family_name`, `given_name`, `name_order` (`family_first` for Japanese names, `given_first` otherwise), `birth_year`, `death_year`, `dates_note` (for uncertain dates like `966?`).
 - **`work_people`**: `work_id`, `person_id`, `role` (`author` | `translator` | `editor` | `container_editor` | `series_editor`), `position`.
 - **`institutions`** and **`work_institutions`** (`work_id`, `institution_id`, `role`): institutional editors.
@@ -75,7 +91,7 @@ A public search site, in the spirit of Google Scholar, for the **Romanian Langua
 - **`site_settings`**: `key`, `value_ro`, `value_en`. Texts the teacher edits in the admin area (the "How to get a copy" text, contact address, About page).
 
 **Access rules (RLS)**:
-- Visitors can read `works`, `people`, `institutions`, `subjects`, the link tables, `site_settings`, and only the `public` rows of `work_files`.
+- Visitors can read `works`, `original_works`, `other_names`, `people`, `institutions`, `subjects`, the link tables, `site_settings`, and only the `public` rows of `work_files`.
 - Admins can write everything and read `works_internal`, `review_items` and every file.
 - Only users with the `admin` role in `user_roles` are admins. Being logged in is not enough.
 - Every policy checks roles through one function, `has_role(role)`, and every file check goes through one function, `can_read_file(file_id)`. Changing who may see what means changing these two functions, not every policy.
@@ -99,9 +115,10 @@ Rules:
    - URLs ("Full text online at: …") move to `url`.
    - Everything else stays in `works_internal.comments`.
 8. **Notes** stay as public `notes`.
-9. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). The script proposes restored text ("Chip strain" → "Chip străin") for titles, publishers and series, each as a review item. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
-10. **Text cleanup**: whitespace is trimmed, publication types are normalized, issue numbers are standardized, and ISBNs/ISSNs are validated.
-11. **The stray row 200** (it holds only the database's name) is removed.
+9. **Original titles** become `original_works`, one per author and title, so every edition of *Yukiguni* links to the same one. A cell naming several originals ("Tanin no kao. Moetsukita chizu") is split, and the split is flagged for review. `???` means no original is linked.
+10. **Diacritics**: almost no Romanian text in the file has diacritics (1 title in 301). The script proposes restored text ("Chip strain" → "Chip străin") for titles, publishers and series, each as a review item. Romanian place names (Iași, Brașov, Târgu Mureș…) are corrected from a fixed list without review.
+11. **Text cleanup**: whitespace is trimmed, publication types are normalized, subject names are put in sentence case ("Literary Criticism" → "Literary criticism"), issue numbers are standardized, and ISBNs/ISSNs are validated.
+12. **The stray row 200** (it holds only the database's name) is removed.
 
 ### 5.2 Review queue
 

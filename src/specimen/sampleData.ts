@@ -1,7 +1,8 @@
-import type { Person, Work } from '../lib/types'
+import type { OriginalWork, Person, Work } from '../lib/types'
 
 // Real entries from the bibliography, with diacritics restored by hand for the specimen.
-// The file attached to the dissertation is invented, to show how files look.
+// Invented to show how things look: the file attached to the dissertation, and the English titles
+// and Japanese script of the originals (the teacher would add these in the admin area).
 
 const jp = (id: string, familyName: string, givenName: string, birthYear?: number, deathYear?: number): Person => ({
   id,
@@ -33,6 +34,25 @@ const florea = ro('florea-flavius', 'Florea', 'Flavius')
 const stoicescu = ro('stoicescu-passionaria', 'Stoicescu', 'Passionaria')
 const pasca = ro('pasca-roman', 'Pașca', 'Roman', 1978)
 
+
+const original = (id: string, title: string, ja: string, en: string): OriginalWork => ({
+  id,
+  title,
+  otherTitles: [
+    { name: ja, lang: 'ja' },
+    { name: en, lang: 'en' },
+  ],
+})
+
+const sunaNoOnna = original('suna-no-onna', 'Suna no onna', '砂の女', 'The Woman in the Dunes')
+const yukiguni = original('yukiguni', 'Yukiguni', '雪国', 'Snow Country')
+const koto = original('koto', 'Koto', '古都', 'The Old Capital')
+const gogoNoEiko = original('gogo-no-eiko', 'Gogo no eikō', '午後の曳航', 'The Sailor Who Fell from Grace with the Sea')
+export const meijin = original('meijin', 'Meijin', '名人', 'The Master of Go')
+const makura = original('makura-no-soshi', 'Makura no sōshi', '枕草子', 'The Pillow Book')
+const neko = original('neko-to-shozo', 'Neko to Shōzō to futari no onna', '猫と庄造と二人のをんな', 'A Cat, a Man, and Two Women')
+const utage = original('utage-no-ato', 'Utage no ato', '宴のあと', 'After the Banquet')
+
 export const stancaCionca = cionca
 
 export const SAMPLE_WORKS: Work[] = [
@@ -40,7 +60,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0002',
     type: 'book',
     title: 'Femeia nisipurilor',
-    originalTitle: 'Suna no onna',
+    originals: [sunaNoOnna],
     year: 1968,
     place: 'Bucharest',
     publisher: 'Editura pentru Literatură Universală',
@@ -58,7 +78,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0118',
     type: 'book',
     title: 'Țara zăpezilor',
-    originalTitle: 'Yukiguni',
+    originals: [yukiguni],
     year: 1974,
     place: 'Bucharest',
     publisher: 'Univers',
@@ -75,7 +95,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0141',
     type: 'journal_article',
     title: 'Marinarul alungat de valuri',
-    originalTitle: 'Gogo no eikō',
+    originals: [gogoNoEiko],
     year: 1994,
     place: 'Bucharest',
     containerTitle: 'ARC',
@@ -92,7 +112,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0099',
     type: 'book_chapter',
     title: 'Maestrul de go',
-    originalTitle: 'Meijin',
+    originals: [meijin],
     year: 1978,
     containerTitle: 'Cartea jocurilor',
     pageRange: '151-204',
@@ -109,7 +129,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0201',
     type: 'book',
     title: 'Însemnări de căpătâi',
-    originalTitle: 'Makura no sōshi',
+    originals: [makura],
     year: 1977,
     place: 'Bucharest',
     publisher: 'Univers',
@@ -125,6 +145,7 @@ export const SAMPLE_WORKS: Work[] = [
   {
     publicId: 'RLDJS-0079',
     type: 'dissertation',
+    originals: [],
     title: 'Motivul ceremonialului nupțial și al ritualului funerar în literatura română și în literatura japoneză',
     year: 2000,
     place: 'Bucharest',
@@ -139,6 +160,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0080',
     type: 'book',
     title: 'Ghid de literatură japoneză',
+    originals: [],
     yearNote: '1999-2004',
     volumes: 2,
     place: 'Bucharest',
@@ -152,7 +174,7 @@ export const SAMPLE_WORKS: Work[] = [
     publicId: 'RLDJS-0262',
     type: 'book',
     title: 'O pisică, un bărbat și două femei',
-    originalTitle: 'Neko to Shōzō to futari no onna',
+    originals: [neko],
     year: 2006,
     place: 'Bucharest',
     publisher: 'Nemira',
@@ -174,7 +196,7 @@ export const SAMPLE_WORK: Work = {
   publicId: 'RLDJS-0105',
   type: 'book',
   title: 'Maestrul de go',
-  originalTitle: 'Meijin',
+  originals: [meijin],
   year: 2007,
   place: 'Bucharest',
   publisher: 'Humanitas Fiction',
@@ -198,7 +220,7 @@ export const CIONCA_TRANSLATIONS: Work[] = [
     publicId: 'RLDJS-0147',
     type: 'book',
     title: 'După banchet',
-    originalTitle: 'Utage no ato',
+    originals: [utage],
     year: 1979,
     place: 'Bucharest',
     publisher: 'Univers',
@@ -216,7 +238,7 @@ export const CIONCA_TRANSLATIONS: Work[] = [
     publicId: 'RLDJS-0124',
     type: 'book',
     title: 'Țara zăpezilor. Kyoto sau Tinerii îndrăgostiți din străvechiul oraș imperial',
-    originalTitle: 'Yukiguni. Koto',
+    originals: [yukiguni, koto],
     year: 1995,
     place: 'Bucharest',
     publisher: 'Grai și Suflet – Cultura Națională',
